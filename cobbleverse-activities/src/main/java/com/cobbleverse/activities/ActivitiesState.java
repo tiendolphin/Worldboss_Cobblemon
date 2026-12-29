@@ -31,6 +31,7 @@ public class ActivitiesState {
         CATCH_DIMENSION,
         CATCH_BELOW_Y,
         CATCH_ABOVE_Y,
+        CATCH_DAY,
         CATCH_NIGHT,
         CATCH_RAIN,
         // 2. Diverse Catching
@@ -38,6 +39,8 @@ public class ActivitiesState {
         CATCH_MIN_LEVEL,
         CATCH_BALL_GROUP,
         CATCH_EVOLVED,
+        CATCH_DUAL_TYPE,
+        CATCH_HEAVY,
         CATCH_MIN_BST,
         CATCH_MIN_MAX_IVS,
         CATCH_TYPE_GROUP,

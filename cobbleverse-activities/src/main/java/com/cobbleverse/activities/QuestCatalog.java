@@ -43,11 +43,11 @@ public final class QuestCatalog {
     }
 
     public static final List<QuestTemplate> DAILY_POOL = List.of(
-        // ==================== 1. THÁM HIỂM, POKÉDEX & DI CHUYỂN (8: D01-D08) ====================
-        new QuestTemplate("D01", PILLAR_EXPLORE, "scan", ActivitiesState.QuestAction.SCAN_POKEMON, "",
-            "Dùng Pokédex soi quét 6 Pokémon hoang dã", 6, "minecraft:spyglass"),
-        new QuestTemplate("D02", PILLAR_EXPLORE, "pokedex", ActivitiesState.QuestAction.REGISTER_POKEDEX, "",
-            "Đăng ký 2 loài mới vào Pokédex", 2, "minecraft:writable_book"),
+        // ==================== 1. THÁM HIỂM & DI CHUYỂN (8: D01-D08) ====================
+        new QuestTemplate("D01", PILLAR_EXPLORE, "catch_day", ActivitiesState.QuestAction.CATCH_DAY, "",
+            "Bắt 3 Pokémon vào ban ngày", 3, "minecraft:sunflower"),
+        new QuestTemplate("D02", PILLAR_EXPLORE, "catch_dual", ActivitiesState.QuestAction.CATCH_DUAL_TYPE, "",
+            "Bắt 3 Pokémon Song Hệ (mang 2 hệ cùng lúc)", 3, "cobblemon:repeat_ball"),
         new QuestTemplate("D03", PILLAR_EXPLORE, "biome", ActivitiesState.QuestAction.VISIT_BIOME, "",
             "Du lịch qua 5 quần xã (Biome) khác nhau", 5, "minecraft:compass"),
         new QuestTemplate("D04", PILLAR_EXPLORE, "travel", ActivitiesState.QuestAction.TRAVEL_METERS, "",
@@ -159,13 +159,13 @@ public final class QuestCatalog {
     );
 
     public static final List<QuestTemplate> WEEKLY_POOL = List.of(
-        // ==================== 1. THÁM HIỂM THẾ GIỚI & POKÉDEX (11: W01-W11) ====================
-        new QuestTemplate("W01", PILLAR_EXPLORE, "scan", ActivitiesState.QuestAction.SCAN_POKEMON, "",
-            "Dùng Pokédex soi quét 30 Pokémon ngoài tự nhiên", 30, "minecraft:spyglass"),
-        new QuestTemplate("W02", PILLAR_EXPLORE, "pokedex", ActivitiesState.QuestAction.REGISTER_POKEDEX, "",
-            "Đăng ký 10 loài mới vào Pokédex", 10, "minecraft:writable_book"),
-        new QuestTemplate("W03", PILLAR_EXPLORE, "pokedex", ActivitiesState.QuestAction.REGISTER_POKEDEX, "",
-            "Đăng ký 20 loài mới vào Pokédex", 20, "minecraft:enchanted_book"),
+        // ==================== 1. THÁM HIỂM THẾ GIỚI (11: W01-W11) ====================
+        new QuestTemplate("W01", PILLAR_EXPLORE, "catch_day", ActivitiesState.QuestAction.CATCH_DAY, "",
+            "Bắt 15 Pokémon vào ban ngày", 15, "minecraft:sunflower"),
+        new QuestTemplate("W02", PILLAR_EXPLORE, "catch_dual", ActivitiesState.QuestAction.CATCH_DUAL_TYPE, "",
+            "Bắt 15 Pokémon Song Hệ (mang 2 hệ cùng lúc)", 15, "cobblemon:repeat_ball"),
+        new QuestTemplate("W03", PILLAR_EXPLORE, "catch_heavy", ActivitiesState.QuestAction.CATCH_HEAVY, "1000",
+            "Bắt 8 Pokémon Khổng Lồ (nặng từ 100kg+)", 8, "cobblemon:heavy_ball"),
         new QuestTemplate("W04", PILLAR_EXPLORE, "biome", ActivitiesState.QuestAction.VISIT_BIOME, "",
             "Khám phá 15 quần xã (Biome) khác nhau trong tuần", 15, "minecraft:compass"),
         new QuestTemplate("W05", PILLAR_EXPLORE, "travel", ActivitiesState.QuestAction.TRAVEL_METERS, "",
