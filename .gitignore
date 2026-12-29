@@ -1,0 +1,17 @@
+# Build outputs & third-party classpath dependencies
+*/build/
+build/
+out/
+*.class
+
+# Local runtime state & logs
+*_state.json
+*.log
+logs/
+
+# IDE & OS metadata
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "legendary_world_boss",
+  "version": "2.2.9",
+  "name": "Legendary World Boss",
+  "description": "100% Server-Side Co-op Legendary & Mythical World Raid Boss for Cobblemon 1.8.4 (Simultaneous Multi-Player Raid, Lv.70-100, 20x-50x HP, smart scale 4x-10x small / 2.5x-5x large, full 252 EVs all stats, zero-particle glow outline, 10-min catch phase, 1 catch per player).",
+  "authors": [
+    "COBBLEVERSE Server Team"
+  ],
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.cobbleverse.worldboss.LegendaryWorldBossMod"
+    ]
+  },
+  "mixins": [
+    "legendary_world_boss.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "1.21.1",
+    "java": ">=21",
+    "fabric-api": "*",
+    "cobblemon": ">=1.7.0"
+  }
+}
