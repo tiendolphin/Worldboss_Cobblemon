@@ -234,7 +234,7 @@ public class ActivitiesManager {
         }
 
         state.save(statePath);
-        LOGGER.info("[CobbleverseActivities] Ready (v1.4.3)! Daily={}/{}, Weekly={}/{}, Milestones=5/10/15(x1/x2/x4), Reset={} ({}), Bingo={}, MarketSlots={}, NextAirdrop={}m",
+        LOGGER.info("[CobbleverseActivities] Ready (v1.4.4)! Daily={}/{}, Weekly={}/{}, Milestones=5/10/15(x1/x2/x4), Reset={} ({}), Bingo={}, MarketSlots={}, NextAirdrop={}m",
             state.dailyQuests.size(), QuestCatalog.DAILY_POOL.size(),
             state.weeklyQuests.size(), QuestCatalog.WEEKLY_POOL.size(),
             String.format("%02d:00", config.dailyResetHour), config.resetTimeZone,
@@ -1995,44 +1995,45 @@ public class ActivitiesManager {
                     lore.add(uiText("Ô #" + (cell + 1) + " (Hàng " + (row + 1) + ", Cột " + (col + 1) + ")", GRAY));
                     menu.setSlot(guiSlot, makeIcon("minecraft:lime_stained_glass_pane", 1,
                         uiText("✔ " + spName, GREEN, BOLD), lore, true), null);
-                } else if (!othersCaught.isEmpty()) {
+                } else {
+                    boolean svCaught = !othersCaught.isEmpty();
                     List<class_2561> lore = new ArrayList<>();
-                    lore.add(uiText("Trạng thái: Đã có người trong SV bắt! (Ô Vàng)", YELLOW, BOLD));
-                    lore.add(uiText("Người đã bắt: " + String.join(", ", othersCaught), AQUA));
-                    lore.add(uiText("Hãy bắt " + spName + " để tô XANH ô của bạn!", WHITE));
+                    if (svCaught) {
+                        lore.add(uiText("★ Trạng thái SV: Đã có người bắt!", YELLOW, BOLD));
+                        lore.add(uiText("Người đã bắt: " + String.join(", ", othersCaught), AQUA));
+                        lore.add(uiText("Bạn chưa bắt — hãy bắt " + spName + " để tô XANH ô này!", WHITE));
+                    } else {
+                        lore.add(uiText("○ Trạng thái SV: Chưa ai bắt", GRAY));
+                        lore.add(uiText("Hãy đi săn và bắt " + spName + "!", WHITE));
+                    }
                     lore.add(uiText("Thưởng ô: +" + config.bingoCellExpCandyXL + " Exp Candy XL + " + fmtNum(config.bingoCellDollars) + " CD", GOLD));
                     lore.add(uiText("Ô #" + (cell + 1) + " (Hàng " + (row + 1) + ", Cột " + (col + 1) + ")", GRAY));
-                    menu.setSlot(guiSlot, makeIcon("minecraft:yellow_stained_glass_pane", 1,
-                        uiText("★ " + spName + " [SV đã bắt]", YELLOW, BOLD), lore, true), null);
-                } else {
+
+                    class_5250 itemTitle = svCaught
+                        ? uiText("★ [SV ĐÃ BẮT] " + spName, YELLOW, BOLD)
+                        : uiText("? " + spName, WHITE, BOLD);
+
                     Species sp = resolveSpecies(spId);
                     class_1799 stack;
                     if (sp != null) {
                         stack = PokemonItem.from(sp);
-                        decorate(stack, uiText("? " + spName, WHITE, BOLD), List.of(
-                            uiText("Trạng thái: Chưa ai trong SV bắt", RED),
-                            uiText("Hãy đi săn và bắt " + spName + "!", WHITE),
-                            uiText("Thưởng ô: +" + config.bingoCellExpCandyXL + " Exp Candy XL + " + fmtNum(config.bingoCellDollars) + " CD", GOLD),
-                            uiText("Ô #" + (cell + 1) + " (Hàng " + (row + 1) + ", Cột " + (col + 1) + ")", GRAY)
-                        ), false);
+                        decorate(stack, itemTitle, lore, svCaught);
                     } else {
-                        stack = makeIcon(ITEM_ULTRA_BALL, 1, uiText("? " + spName, WHITE, BOLD), List.of(
-                            uiText("Hãy đi săn và bắt " + spName + "!", WHITE)
-                        ), false);
+                        stack = makeIcon(ITEM_ULTRA_BALL, 1, itemTitle, lore, svCaught);
                     }
                     menu.setSlot(guiSlot, stack, null);
                 }
             }
         }
 
-        menu.setSlot(0, makeIcon("minecraft:clock", 1, uiText("⏱ THỜI GIAN & CHÚ THÍCH MÀU", GOLD, BOLD), List.of(
+        menu.setSlot(0, makeIcon("minecraft:clock", 1, uiText("⏱ THỜI GIAN & CHÚ THÍCH", GOLD, BOLD), List.of(
             uiText("Còn lại: " + fmtTime(remainSec), AQUA),
             uiText("Đã bắt: " + prog.caughtCells.size() + " / 25 ô", GREEN),
             uiText("Đã nối: " + prog.claimedLines.size() + " / 12 đường", YELLOW),
             uiText(" ", GRAY),
-            uiText("■ Xanh lá: Bạn đã bắt", GREEN),
-            uiText("■ Vàng: Người khác trong SV đã bắt", YELLOW),
-            uiText("■ Hình 3D: Chưa ai trong SV bắt", WHITE)
+            uiText("■ Kính Xanh lá: Bạn đã bắt", GREEN),
+            uiText("★ Hình 3D (Tên Vàng): SV đã có người bắt", YELLOW),
+            uiText("○ Hình 3D (Tên Trắng): Chưa ai trong SV bắt", WHITE)
         ), false), null);
 
         menu.setSlot(9, makeIcon(ITEM_NOTCH_APPLE, 1, uiText("🔥 THƯỞNG MỖI Ô & MỖI HÀNG", GOLD, BOLD), List.of(
@@ -3302,7 +3303,7 @@ public class ActivitiesManager {
             uiText("Tiến độ của bạn: " + bprog.caughtCells.size() + "/25 ô | " + bprog.claimedLines.size() + "/12 đường", GREEN),
             uiText("Mỗi ô: +" + config.bingoCellExpCandyXL + " Kẹo XL + " + fmtNum(config.bingoCellDollars) + " CD", YELLOW),
             uiText("1 hàng: 2 Táo Vàng Phù Phép + 2 Master Ball + CD", GOLD),
-            uiText("Màu ô: Xanh = Bạn bắt | Vàng = Người khác đã bắt", WHITE),
+            uiText("Hiển thị: Xanh = Bạn bắt | ★ Tên Vàng = SV đã có người bắt", WHITE),
             uiText("Làm mới sau: " + fmtTime(bingoSec), GRAY),
             uiText(" ", GRAY),
             uiText("▶ CLICK ĐỂ MỞ BẢNG BINGO (/bingo)", GREEN, BOLD)
