@@ -234,7 +234,7 @@ public class ActivitiesManager {
         }
 
         state.save(statePath);
-        LOGGER.info("[CobbleverseActivities] Ready (v1.4.5)! Daily={}/{}, Weekly={}/{}, Milestones=5/10/15(x1/x2/x4), Reset={} ({}), Bingo={}, MarketSlots={}, NextAirdrop={}m",
+        LOGGER.info("[CobbleverseActivities] Ready (v1.4.4)! Daily={}/{}, Weekly={}/{}, Milestones=5/10/15(x1/x2/x4), Reset={} ({}), Bingo={}, MarketSlots={}, NextAirdrop={}m",
             state.dailyQuests.size(), QuestCatalog.DAILY_POOL.size(),
             state.weeklyQuests.size(), QuestCatalog.WEEKLY_POOL.size(),
             String.format("%02d:00", config.dailyResetHour), config.resetTimeZone,
@@ -556,8 +556,7 @@ public class ActivitiesManager {
                 || q.action == ActivitiesState.QuestAction.KILL_SPECIFIC_MOB
                 || q.action == ActivitiesState.QuestAction.KILL_SURVIVAL_BOSS
                 || q.action == ActivitiesState.QuestAction.SCAN_POKEMON
-                || q.action == ActivitiesState.QuestAction.REGISTER_POKEDEX
-                || q.action == ActivitiesState.QuestAction.MUTATE_BERRY)) {
+                || q.action == ActivitiesState.QuestAction.REGISTER_POKEDEX)) {
                 return true;
             }
         }
@@ -3149,16 +3148,14 @@ public class ActivitiesManager {
                     || t.action() == ActivitiesState.QuestAction.KILL_SPECIFIC_MOB
                     || t.action() == ActivitiesState.QuestAction.KILL_SURVIVAL_BOSS
                     || t.action() == ActivitiesState.QuestAction.SCAN_POKEMON
-                    || t.action() == ActivitiesState.QuestAction.REGISTER_POKEDEX
-                    || t.action() == ActivitiesState.QuestAction.MUTATE_BERRY) noBlockedQuests = false;
+                    || t.action() == ActivitiesState.QuestAction.REGISTER_POKEDEX) noBlockedQuests = false;
             }
             for (QuestCatalog.QuestTemplate t : QuestCatalog.WEEKLY_POOL) {
                 if (t.action() == ActivitiesState.QuestAction.KILL_HOSTILE_MOB
                     || t.action() == ActivitiesState.QuestAction.KILL_SPECIFIC_MOB
                     || t.action() == ActivitiesState.QuestAction.KILL_SURVIVAL_BOSS
                     || t.action() == ActivitiesState.QuestAction.SCAN_POKEMON
-                    || t.action() == ActivitiesState.QuestAction.REGISTER_POKEDEX
-                    || t.action() == ActivitiesState.QuestAction.MUTATE_BERRY) noBlockedQuests = false;
+                    || t.action() == ActivitiesState.QuestAction.REGISTER_POKEDEX) noBlockedQuests = false;
             }
             Set<String> dailyPillars = new HashSet<>();
             Set<String> dailyIds = new HashSet<>();
