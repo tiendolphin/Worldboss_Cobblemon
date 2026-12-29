@@ -128,10 +128,13 @@ public class ActivitiesManager {
         "gyarados", "snorlax", "lapras", "mimikyu", "ceruledge", "armarouge", "tinkaton"
     );
 
-    // 100% symmetric 2x6 layout on 9-wide Chest GUI (3 left + golden divider col 4 + 3 right)
+    // 100% symmetric 5x6 layout (30 slots) on 9-wide Chest GUI (3 left + golden divider col 4 + 3 right)
     private static final int[] MARKET_GUI_SLOTS = new int[]{
+         1,  2,  3,  5,  6,  7,
         10, 11, 12, 14, 15, 16,
-        28, 29, 30, 32, 33, 34
+        19, 20, 21, 23, 24, 25,
+        28, 29, 30, 32, 33, 34,
+        37, 38, 39, 41, 42, 43
     };
 
     private static final int[][] BINGO_LINES = new int[][]{
@@ -231,7 +234,7 @@ public class ActivitiesManager {
         }
 
         state.save(statePath);
-        LOGGER.info("[CobbleverseActivities] Ready (v1.4.0)! Daily={}/{}, Weekly={}/{}, Milestones=5/10/15(x1/x2/x4), Reset={} ({}), Bingo={}, MarketSlots={}, NextAirdrop={}m",
+        LOGGER.info("[CobbleverseActivities] Ready (v1.4.1)! Daily={}/{}, Weekly={}/{}, Milestones=5/10/15(x1/x2/x4), Reset={} ({}), Bingo={}, MarketSlots={}, NextAirdrop={}m",
             state.dailyQuests.size(), QuestCatalog.DAILY_POOL.size(),
             state.weeklyQuests.size(), QuestCatalog.WEEKLY_POOL.size(),
             String.format("%02d:00", config.dailyResetHour), config.resetTimeZone,
@@ -2051,7 +2054,8 @@ public class ActivitiesManager {
 
     private void ensureMarketUpToDate(boolean announce) {
         long now = System.currentTimeMillis();
-        if (state.market.listings.isEmpty() || now >= state.market.nextRefreshAtMs) {
+        int targetSlots = Math.min(config.marketSlotCount, MARKET_GUI_SLOTS.length);
+        if (state.market.listings.size() != targetSlots || now >= state.market.nextRefreshAtMs) {
             refreshMarket(announce);
         }
     }
@@ -2088,6 +2092,7 @@ public class ActivitiesManager {
             int legendSlotIdx = hasLegendSlot ? rng.nextInt(count) : -1;
 
             List<String> hypeAnnouncements = new ArrayList<>();
+            Set<String> usedMarketSpecies = new HashSet<>();
 
             for (int i = 0; i < count; i++) {
                 ActivitiesState.MarketListing item = new ActivitiesState.MarketListing();
@@ -2104,6 +2109,9 @@ public class ActivitiesManager {
                     boolean pickRare = rng.nextDouble() < 0.35;
                     List<Species> src = pickRare ? rarePool : normalPool;
                     chosen = src.get(rng.nextInt(src.size()));
+                    for (int retry = 0; retry < 12 && usedMarketSpecies.contains(chosen.getResourceIdentifier().toString()); retry++) {
+                        chosen = src.get(rng.nextInt(src.size()));
+                    }
                     item.legendary = false;
                     item.rare = pickRare;
                     item.level = randomInt(config.marketNormalMinLevel, config.marketNormalMaxLevel);
@@ -2111,6 +2119,7 @@ public class ActivitiesManager {
                 }
 
                 item.speciesId = chosen.getResourceIdentifier().toString();
+                usedMarketSpecies.add(item.speciesId);
                 String dn = chosen.getTranslatedName().getString();
                 item.displayName = (dn == null || dn.isEmpty()) ? chosen.getName() : dn;
 
@@ -2188,15 +2197,15 @@ public class ActivitiesManager {
         long remainSec = Math.max(0L, (state.market.nextRefreshAtMs - System.currentTimeMillis()) / 1000L);
         BigInteger bal = getBalance(player);
 
-        ServerChestMenu menu = new ServerChestMenu(uiText("🏪 CHỢ TRỜI POKÉMON (Reset: " + fmtTime(remainSec) + ")", GOLD, BOLD));
-        menu.fillBackground(makeIcon("minecraft:gray_stained_glass_pane", 1, uiText(" ", GRAY), null, false));
-        // Golden symmetric center divider
-        class_1799 goldPane = makeIcon("minecraft:yellow_stained_glass_pane", 1, uiText("✦ CHỢ TRỜI 1H ✦", GOLD), null, false);
-        for (int div : new int[]{13, 22, 31}) {
+        ServerChestMenu menu = new ServerChestMenu(uiText("🏪 CHỢ TRỜI 30 SLOT (Reset: " + fmtTime(remainSec) + ")", GOLD, BOLD));
+        menu.fillBackground(makeIcon("minecraft:black_stained_glass_pane", 1, uiText(" ", GRAY), null, false));
+        // Golden symmetric center divider separating 15 left + 15 right listings
+        class_1799 goldPane = makeIcon("minecraft:yellow_stained_glass_pane", 1, uiText("✦ CHỢ TRỜI 30 SLOT ✦", GOLD), null, false);
+        for (int div : new int[]{13, 22, 31, 40}) {
             menu.setSlot(div, goldPane.method_7972(), null);
         }
 
-        menu.setSlot(4, makeIcon("minecraft:emerald", 1, uiText("💰 CHỢ TRỜI POKÉMON", GOLD, BOLD), List.of(
+        menu.setSlot(4, makeIcon("minecraft:emerald", 1, uiText("💰 CHỢ TRỜI POKÉMON (" + state.market.listings.size() + " SLOT)", GOLD, BOLD), List.of(
             uiText("Ví hiện tại: " + fmtNum(bal) + " CobbleDollars", YELLOW, BOLD),
             uiText("Reset hàng mới sau: " + fmtTime(remainSec), AQUA),
             uiText(" ", GRAY),
@@ -2996,8 +3005,9 @@ public class ActivitiesManager {
                 && clearedDrop
                 && state.activeAirdrop == null;
 
-            // --- TEST 4: Market atomic payment, exact deduction, exact Pokemon delivery, double-buy block, AND rollback refund on delivery failure! ---
+            // --- TEST 4: Market 30-slot atomic payment, exact deduction, exact Pokemon delivery, double-buy block, AND rollback refund on delivery failure! ---
             refreshMarket(false);
+            boolean ok30Slots = (state.market.listings.size() == 30);
             ActivitiesState.MarketListing slot0 = state.market.listings.get(0);
             ActivitiesState.MarketListing slot1 = state.market.listings.get(1);
 
@@ -3034,7 +3044,7 @@ public class ActivitiesManager {
             boolean buyFail = handleMarketClick(bot, 1, true); // force delivery failure on step 2
             boolean okRefund = !buyFail && !slot1.sold && getBalance(bot).equals(beforeFail);
 
-            t4MarketAtomicAndRefund = ok4a && okClick1 && okClick2 && okSoldBlock && okRefund;
+            t4MarketAtomicAndRefund = ok30Slots && ok4a && okClick1 && okClick2 && okSoldBlock && okRefund;
 
             // --- TEST 5: Bingo 5x5 wild-spawnable pool + per-cell (+8 Exp XL + 8k CD) + 1-line (+2 Notch + 2 Master + 43k CD) + Yellow/Green color state + Full 25/25! ---
             regenerateBingoBoard(false);
@@ -3351,7 +3361,7 @@ public class ActivitiesManager {
             });
 
             menu.setSlot(50, makeIcon("minecraft:clock", 1, uiText("🔄 [ADMIN] Làm Mới Chợ Trời", AQUA, BOLD), List.of(
-                uiText("Sinh ngay lô 12 Pokémon mới (/activities refresh)", GRAY),
+                uiText("Sinh ngay lô 30 Pokémon mới (/activities refresh)", GRAY),
                 uiText("▶ CLICK ĐỂ CHẠY", YELLOW)
             ), false), (p, s, b, a) -> {
                 p.method_7346();
@@ -3390,7 +3400,7 @@ public class ActivitiesManager {
 
         menu.setSlot(51, makeIcon("minecraft:emerald", 1,
             uiText((activeTab == 2 ? "▶ " : "") + "🏪 CHỢ TRỜI (/chotroi)", activeTab == 2 ? GREEN : YELLOW, BOLD),
-            List.of(uiText("12 Pokémon reset mỗi 1 tiếng", GRAY), uiText("Click để mở!", WHITE)),
+            List.of(uiText("30 Pokémon reset mỗi 1 tiếng", GRAY), uiText("Click để mở!", WHITE)),
             activeTab == 2), (p, s, b, a) -> openMarketMenu(p));
 
         List<class_2561> dropLore = new ArrayList<>();

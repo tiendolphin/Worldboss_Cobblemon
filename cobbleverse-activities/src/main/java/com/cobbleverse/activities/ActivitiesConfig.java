@@ -16,7 +16,7 @@ public class ActivitiesConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
     public boolean enabled = true;
-    public int configVersion = 2;
+    public int configVersion = 3;
 
     // ==================== 1. DAILY & WEEKLY QUESTS (50 DAILY / 75 WEEKLY POOL) ====================
     public String resetTimeZone = "Asia/Ho_Chi_Minh";
@@ -74,7 +74,7 @@ public class ActivitiesConfig {
 
     // ==================== 3. 1-HOUR ROTATING POKEMON MARKET ====================
     public int marketRefreshMinutes = 60;
-    public int marketSlotCount = 12;
+    public int marketSlotCount = 30;
     public double marketShinyChancePerSlot = 0.06;
     public double marketLegendaryChancePerRotation = 0.05;
     public int marketNormalMinLevel = 15;
@@ -149,6 +149,10 @@ public class ActivitiesConfig {
             questMilestoneMultipliers = new int[]{1, 2, 4};
             configVersion = 2;
         }
+        if (configVersion < 3) {
+            if (marketSlotCount == 12) marketSlotCount = 30;
+            configVersion = 3;
+        }
         if (dailyResetHour < 0) dailyResetHour = 0;
         if (dailyResetHour > 23) dailyResetHour = 23;
         if (dailyQuestCount < 1) dailyQuestCount = 1;
@@ -167,7 +171,7 @@ public class ActivitiesConfig {
 
         if (marketRefreshMinutes < 5) marketRefreshMinutes = 5;
         if (marketSlotCount < 4) marketSlotCount = 4;
-        if (marketSlotCount > 18) marketSlotCount = 18;
+        if (marketSlotCount > 30) marketSlotCount = 30;
         if (marketShinyChancePerSlot < 0.0) marketShinyChancePerSlot = 0.0;
         if (marketShinyChancePerSlot > 1.0) marketShinyChancePerSlot = 1.0;
         if (marketLegendaryChancePerRotation < 0.0) marketLegendaryChancePerRotation = 0.0;

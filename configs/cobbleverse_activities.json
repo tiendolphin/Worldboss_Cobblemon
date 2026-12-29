@@ -1,6 +1,6 @@
 {
   "enabled": true,
-  "configVersion": 2,
+  "configVersion": 3,
   "resetTimeZone": "Asia/Ho_Chi_Minh",
   "dailyResetHour": 4,
   "dailyQuestCount": 15,
@@ -48,7 +48,7 @@
   "bingoBlackoutEnchantedGoldenApples": 12,
   "bingoBlackoutDollars": 200000,
   "marketRefreshMinutes": 60,
-  "marketSlotCount": 12,
+  "marketSlotCount": 30,
   "marketShinyChancePerSlot": 0.06,
   "marketLegendaryChancePerRotation": 0.05,
   "marketNormalMinLevel": 15,

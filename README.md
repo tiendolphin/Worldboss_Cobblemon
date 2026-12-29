@@ -26,7 +26,7 @@ Mod **World Raid Boss Huyền Thoại & Ảo Ảnh** đánh hội đồng toàn 
 
 ---
 
-## 2. `cobbleverse-activities` (`v1.4.0`)
+## 2. `cobbleverse-activities` (`v1.4.1`)
 
 Mod **Hoạt động Server & Tối ưu RAM** với giao diện Chest GUI chống lấy trộm đồ và hiển thị mô hình Pokémon 3D thật:
 
@@ -42,7 +42,7 @@ Mod **Hoạt động Server & Tối ưu RAM** với giao diện Chest GUI chốn
   - **Tô màu trực quan:** Ô mình đã bắt = nền **Xanh lá**, ô người khác trên server đã bắt (mình chưa bắt) = nền **Vàng** (hiện tên người đã bắt và vẫn bắt được để chuyển Xanh), ô chưa ai bắt = mô hình Pokémon 3D.
   - **Phần thưởng mới:** mỗi ô bắt trúng thưởng ngay **`8× Exp Candy XL + 8,000 CD`**, mỗi hàng **`2× Táo Vàng Phù Phép + 2× Master Ball + 43,000 CD`** *(First-Blood)* / **`+ 23,000 CD`** *(người nối sau)*, Full vòng 25/25 thưởng **`64× Exp Candy XL + 12× Táo Vàng Phù Phép + 200,000 CD`**.
 - **Chợ Trời Pokémon (`/chotroi`, `/market`, `/ct`, `/cho`, `/shop`):**
-  - 100% lệnh thuần người chơi không cần OP, 12 slot reset mỗi 1 giờ, xác nhận 2 bước & giao dịch nguyên tử (tự hoàn 100% tiền nếu đầy Party + PC).
+  - 100% lệnh thuần người chơi không cần OP, **30 slot đối xứng `5×6` trên 1 màn hình** (chống trùng loài) reset mỗi 1 giờ, xác nhận 2 bước & giao dịch nguyên tử (tự hoàn 100% tiền nếu đầy Party + PC).
   - Giá Thường `8k–24k` CD, Hiếm `22k–45k` CD, Shiny `1.2M–2.5M` CD, Huyền Thoại `3.5M–6.0M` CD.
 - **Hòm Thính (`/thinh`, `/airdrop`):**
   - Rơi mỗi 2–3 giờ quanh người chơi online (Rương Ender trên **cột tia Beacon Đỏ cao chọc trời `Y=320`** xuyên thẳng tâm rương + cột bụi đỏ + biển chữ nổi Hologram + Boss Bar 20 phút), tự thu hồi hoàn trả nguyên vẹn 12 block gốc & xả chunk sau khi tất cả người chơi online đã nhặt.
@@ -60,7 +60,7 @@ Mod **Hoạt động Server & Tối ưu RAM** với giao diện Chest GUI chốn
 
 ```text
 ├── legendary-world-boss/src/       # Mã nguồn Java + Mixin + fabric.mod.json (v2.2.9)
-├── cobbleverse-activities/src/     # Mã nguồn Java + fabric.mod.json (v1.4.0)
+├── cobbleverse-activities/src/     # Mã nguồn Java + fabric.mod.json (v1.4.1)
 ├── configs/                        # File config JSON mặc định cho server
 ├── datapacks/                      # Datapack Gacha (Master 10%, Cherish 0.8%, bật Hopper)
 ├── releases/                       # 2 file .jar đã biên dịch sẵn (chỉ cần copy vào server/mods/)
