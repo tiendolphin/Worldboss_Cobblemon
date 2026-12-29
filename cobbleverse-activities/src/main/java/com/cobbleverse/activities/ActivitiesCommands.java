@@ -41,24 +41,40 @@ public final class ActivitiesCommands {
                         class_3222 p = ctx.getSource().method_44023();
                         if (p == null) {
                             ctx.getSource().method_9226(() -> txt("Daily=" + manager.getState().dailyQuests.size()
-                                + " Weekly=" + manager.getState().weeklyQuests.size(), AQUA), false);
+                                + "/" + QuestCatalog.DAILY_POOL.size()
+                                + " Weekly=" + manager.getState().weeklyQuests.size()
+                                + "/" + QuestCatalog.WEEKLY_POOL.size(), AQUA), false);
                             return 1;
                         }
-                        manager.openQuestsMenu(p);
+                        manager.openQuestsMenu(p, false);
                         return 1;
                     })
+                    .then(class_2170.method_9247("tuan")
+                        .requires(src -> true)
+                        .executes(ctx -> {
+                            class_3222 p = ctx.getSource().method_44023();
+                            if (p != null) manager.openQuestsMenu(p, true);
+                            return 1;
+                        }))
+                    .then(class_2170.method_9247("weekly")
+                        .requires(src -> true)
+                        .executes(ctx -> {
+                            class_3222 p = ctx.getSource().method_44023();
+                            if (p != null) manager.openQuestsMenu(p, true);
+                            return 1;
+                        }))
                     .then(class_2170.method_9247("resetdaily")
                         .requires(src -> src.method_9259(2))
                         .executes(ctx -> {
                             manager.regenerateDailyQuests(true);
-                            ctx.getSource().method_9226(() -> txt("✔ Đã làm mới 5 Nhiệm vụ Ngày!", GREEN), true);
+                            ctx.getSource().method_9226(() -> txt("✔ Đã làm mới " + manager.getState().dailyQuests.size() + " Nhiệm vụ Ngày (từ kho 50 nhiệm vụ)!", GREEN), true);
                             return 1;
                         }))
                     .then(class_2170.method_9247("resetweekly")
                         .requires(src -> src.method_9259(2))
                         .executes(ctx -> {
                             manager.regenerateWeeklyQuests(true);
-                            ctx.getSource().method_9226(() -> txt("✔ Đã làm mới 5 Nhiệm vụ Tuần!", GREEN), true);
+                            ctx.getSource().method_9226(() -> txt("✔ Đã làm mới " + manager.getState().weeklyQuests.size() + " Nhiệm vụ Tuần (từ kho 75 nhiệm vụ)!", GREEN), true);
                             return 1;
                         }))
             );

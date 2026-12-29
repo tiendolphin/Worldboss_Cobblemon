@@ -16,33 +16,111 @@ public class ActivitiesState {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
     public enum QuestAction {
+        // Legacy & Core
         CATCH_ANY,
         CATCH_TYPE,
         DEFEAT_ANY,
         DEFEAT_TYPE,
         HATCH_EGG,
-        EVOLVE_POKEMON
+        EVOLVE_POKEMON,
+        // 1. Explore & Pokédex
+        SCAN_POKEMON,
+        REGISTER_POKEDEX,
+        VISIT_BIOME,
+        TRAVEL_METERS,
+        CATCH_DIMENSION,
+        CATCH_BELOW_Y,
+        CATCH_ABOVE_Y,
+        CATCH_NIGHT,
+        CATCH_RAIN,
+        // 2. Diverse Catching
+        CATCH_UNIQUE_SPECIES,
+        CATCH_MIN_LEVEL,
+        CATCH_BALL_GROUP,
+        CATCH_EVOLVED,
+        CATCH_MIN_BST,
+        CATCH_MIN_MAX_IVS,
+        CATCH_TYPE_GROUP,
+        CATCH_SPECIAL_RARE,
+        // 3. Combat, Trainer & Gimmicks
+        WIN_WILD_BATTLE,
+        DEFEAT_MIN_LEVEL,
+        WIN_TRAINER_BATTLE,
+        USE_BATTLE_GIMMICK,
+        DEFEAT_DIMENSION,
+        DEFEAT_TYPE_GROUP,
+        KILL_HOSTILE_MOB,
+        KILL_SPECIFIC_MOB,
+        KILL_SURVIVAL_BOSS,
+        // 4. Pro Training & Breeding
+        LEVEL_UP_ANY,
+        LEVEL_UP_HIGH,
+        GAIN_EV,
+        COLLECT_EGG,
+        USE_EXP_CANDY,
+        EQUIP_HELD_ITEM,
+        REVIVE_FOSSIL,
+        HYPER_TRAIN_IV,
+        // 5. Fishing, Farming & Care
+        FISH_POKEMON,
+        FISH_WITH_BAIT,
+        HARVEST_APRICORN,
+        HARVEST_BERRY,
+        MUTATE_BERRY,
+        GAIN_FRIENDSHIP,
+        HEAL_MACHINE,
+        NICKNAME_OR_SHOULDER,
+        FEED_OR_SNACK,
+        // 6. Mining & Survival
+        MINE_EVO_STONE_ORE,
+        MINE_TUMBLESTONE_OR_ORE,
+        MINE_TUMBLESTONE,
+        MINE_DIAMOND_ORE,
+        MINE_ANCIENT_DEBRIS,
+        MINE_PRECIOUS_ORE,
+        HARVEST_WOOD_OR_CROP,
+        HARVEST_CROP,
+        VILLAGER_TRADE,
+        // 7. Server Activities
+        BINGO_CELL,
+        BINGO_LINE,
+        LOOT_AIRDROP,
+        BUY_MARKET,
+        SPIN_GACHA,
+        FIGHT_WORLD_BOSS,
+        TRADE_POKEMON,
+        COMPLETE_DAILY_QUEST
     }
 
     public static class QuestDef {
         public String id;
+        public String pillar = "";
         public QuestAction action;
-        public String targetType;
-        public String targetTypeVi;
+        public String targetType = "";
+        public String targetTypeVi = "";
         public String title;
         public int goal;
+        public String iconId = "";
     }
 
     public static class PlayerQuestData {
         public String dailyKey = "";
-        public int[] dailyProgress = new int[5];
-        public boolean[] dailyClaimed = new boolean[5];
-        public boolean dailyAllBonusClaimed = false;
+        public int[] dailyProgress = new int[15];
+        public boolean[] dailyClaimed = new boolean[15];
+        public boolean[] dailyMilestonesClaimed = new boolean[3]; // 5, 10, 15
+        public boolean dailyAllBonusClaimed = false; // legacy compat
+        public Set<String> dailyVisitedBiomes = new LinkedHashSet<>();
+        public Set<String> dailyCaughtSpecies = new LinkedHashSet<>();
+        public double dailyTravelMeters = 0.0;
 
         public String weeklyKey = "";
-        public int[] weeklyProgress = new int[5];
-        public boolean[] weeklyClaimed = new boolean[5];
-        public boolean weeklyAllBonusClaimed = false;
+        public int[] weeklyProgress = new int[15];
+        public boolean[] weeklyClaimed = new boolean[15];
+        public boolean[] weeklyMilestonesClaimed = new boolean[3]; // 5, 10, 15
+        public boolean weeklyAllBonusClaimed = false; // legacy compat
+        public Set<String> weeklyVisitedBiomes = new LinkedHashSet<>();
+        public Set<String> weeklyCaughtSpecies = new LinkedHashSet<>();
+        public double weeklyTravelMeters = 0.0;
     }
 
     /**
@@ -195,6 +273,31 @@ public class ActivitiesState {
         if (dailyQuests == null) dailyQuests = new ArrayList<>();
         if (weeklyQuests == null) weeklyQuests = new ArrayList<>();
         if (playerQuests == null) playerQuests = new LinkedHashMap<>();
+        for (PlayerQuestData pq : playerQuests.values()) {
+            if (pq.dailyProgress == null || pq.dailyProgress.length < 15) {
+                pq.dailyProgress = pq.dailyProgress == null ? new int[15] : Arrays.copyOf(pq.dailyProgress, 15);
+            }
+            if (pq.dailyClaimed == null || pq.dailyClaimed.length < 15) {
+                pq.dailyClaimed = pq.dailyClaimed == null ? new boolean[15] : Arrays.copyOf(pq.dailyClaimed, 15);
+            }
+            if (pq.dailyMilestonesClaimed == null || pq.dailyMilestonesClaimed.length < 3) {
+                pq.dailyMilestonesClaimed = new boolean[3];
+            }
+            if (pq.dailyVisitedBiomes == null) pq.dailyVisitedBiomes = new LinkedHashSet<>();
+            if (pq.dailyCaughtSpecies == null) pq.dailyCaughtSpecies = new LinkedHashSet<>();
+
+            if (pq.weeklyProgress == null || pq.weeklyProgress.length < 15) {
+                pq.weeklyProgress = pq.weeklyProgress == null ? new int[15] : Arrays.copyOf(pq.weeklyProgress, 15);
+            }
+            if (pq.weeklyClaimed == null || pq.weeklyClaimed.length < 15) {
+                pq.weeklyClaimed = pq.weeklyClaimed == null ? new boolean[15] : Arrays.copyOf(pq.weeklyClaimed, 15);
+            }
+            if (pq.weeklyMilestonesClaimed == null || pq.weeklyMilestonesClaimed.length < 3) {
+                pq.weeklyMilestonesClaimed = new boolean[3];
+            }
+            if (pq.weeklyVisitedBiomes == null) pq.weeklyVisitedBiomes = new LinkedHashSet<>();
+            if (pq.weeklyCaughtSpecies == null) pq.weeklyCaughtSpecies = new LinkedHashSet<>();
+        }
         if (playerMailboxes == null) playerMailboxes = new LinkedHashMap<>();
         for (PlayerMailbox m : playerMailboxes.values()) {
             if (m.pendingItems == null) m.pendingItems = new LinkedHashMap<>();

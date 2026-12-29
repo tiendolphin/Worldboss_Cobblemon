@@ -16,12 +16,17 @@ public class ActivitiesConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
     public boolean enabled = true;
+    public int configVersion = 2;
 
-    // ==================== 1. DAILY & WEEKLY QUESTS ====================
+    // ==================== 1. DAILY & WEEKLY QUESTS (50 DAILY / 75 WEEKLY POOL) ====================
     public String resetTimeZone = "Asia/Ho_Chi_Minh";
     public int dailyResetHour = 4; // 04:00 sáng giờ Việt Nam (UTC+7)
-    public int dailyQuestCount = 5;
-    public int weeklyQuestCount = 5;
+    public int dailyQuestCount = 15;
+    public int weeklyQuestCount = 15;
+
+    // 3 Milestone Tiers (5 / 10 / 15) — each tier DOUBLES the previous tier (x1 -> x2 -> x4)!
+    public int[] questMilestoneThresholds = new int[]{5, 10, 15};
+    public int[] questMilestoneMultipliers = new int[]{1, 2, 4};
 
     // Reward per Daily Quest
     public long dailyTaskDollars = 5_000L;
@@ -29,7 +34,7 @@ public class ActivitiesConfig {
     public int dailyTaskExpCandyL = 4;
     public int dailyTaskUltraBalls = 4;
 
-    // Bonus for completing 5/5 Daily Quests (includes 1 Locator Chip + 1 Master Ball!)
+    // Base Milestone Reward for Daily Mốc 5 (x1); Mốc 10 = x2; Mốc 15 = x4!
     public long dailyAllBonusDollars = 25_000L;
     public int dailyAllBonusKobanCoins = 15;
     public int dailyAllBonusLocatorChips = 1;
@@ -45,7 +50,7 @@ public class ActivitiesConfig {
     public int weeklyTaskBottleCaps = 2;
     public int weeklyTaskExpCandyXL = 5;
 
-    // Bonus for completing 5/5 Weekly Quests
+    // Base Milestone Reward for Weekly Mốc 5 (x1); Mốc 10 = x2; Mốc 15 = x4!
     public long weeklyAllBonusDollars = 100_000L;
     public int weeklyAllBonusKobanCoins = 40;
     public int weeklyAllBonusLocatorChips = 2;
@@ -137,12 +142,25 @@ public class ActivitiesConfig {
                 resetTimeZone = "Asia/Ho_Chi_Minh";
             }
         }
+        if (configVersion < 2) {
+            if (dailyQuestCount == 5) dailyQuestCount = 15;
+            if (weeklyQuestCount == 5) weeklyQuestCount = 15;
+            questMilestoneThresholds = new int[]{5, 10, 15};
+            questMilestoneMultipliers = new int[]{1, 2, 4};
+            configVersion = 2;
+        }
         if (dailyResetHour < 0) dailyResetHour = 0;
         if (dailyResetHour > 23) dailyResetHour = 23;
         if (dailyQuestCount < 1) dailyQuestCount = 1;
-        if (dailyQuestCount > 5) dailyQuestCount = 5;
+        if (dailyQuestCount > 15) dailyQuestCount = 15;
         if (weeklyQuestCount < 1) weeklyQuestCount = 1;
-        if (weeklyQuestCount > 5) weeklyQuestCount = 5;
+        if (weeklyQuestCount > 15) weeklyQuestCount = 15;
+        if (questMilestoneThresholds == null || questMilestoneThresholds.length != 3) {
+            questMilestoneThresholds = new int[]{5, 10, 15};
+        }
+        if (questMilestoneMultipliers == null || questMilestoneMultipliers.length != 3) {
+            questMilestoneMultipliers = new int[]{1, 2, 4};
+        }
 
         if (bingoResetDays < 1) bingoResetDays = 1;
         if (bingoResetDays > 30) bingoResetDays = 30;

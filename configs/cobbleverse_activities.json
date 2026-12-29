@@ -1,9 +1,20 @@
 {
   "enabled": true,
+  "configVersion": 2,
   "resetTimeZone": "Asia/Ho_Chi_Minh",
   "dailyResetHour": 4,
-  "dailyQuestCount": 5,
-  "weeklyQuestCount": 5,
+  "dailyQuestCount": 15,
+  "weeklyQuestCount": 15,
+  "questMilestoneThresholds": [
+    5,
+    10,
+    15
+  ],
+  "questMilestoneMultipliers": [
+    1,
+    2,
+    4
+  ],
   "dailyTaskDollars": 5000,
   "dailyTaskKobanCoins": 5,
   "dailyTaskExpCandyL": 4,

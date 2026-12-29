@@ -26,16 +26,17 @@ Mod **World Raid Boss Huyền Thoại & Ảo Ảnh** đánh hội đồng toàn 
 
 ---
 
-## 2. `cobbleverse-activities` (`v1.3.0`)
+## 2. `cobbleverse-activities` (`v1.4.0`)
 
 Mod **Hoạt động Server & Tối ưu RAM** với giao diện Chest GUI chống lấy trộm đồ và hiển thị mô hình Pokémon 3D thật:
 
 - **Menu Trung Tâm (`/menu`, `/hub`, `/chucnang`):**
   - 100% lệnh thuần người chơi mở bảng tổng hợp toàn bộ tính năng server (`/nv`, `/bingo`, `/chotroi`, `/thinh`, `/wb status`/`/wb fight`, Hòm Thư Quà, hướng dẫn nhanh + hàng công cụ quản trị ẩn riêng cho OP), gắn thêm nút `🏠 MENU CHÍNH` ở thanh đáy mọi giao diện.
-- **Nhiệm Vụ Ngày & Tuần (`/nv`, `/quest`):**
-  - 5 Task Ngày + 5 Task Tuần (Bắt / Đánh bại / Ấp trứng / Tiến hóa), **reset lúc `04:00` sáng giờ Việt Nam (`Asia/Ho_Chi_Minh`)**.
-  - Thưởng `CobbleDollars`, `Koban Coin`, `Locator Chip`, `Master Ball`, `Bottle Cap`, `Ability Patch`.
-  - **Hòm Thư Quà An Toàn:** Tự động gom quà hoàn thành nhưng quên nhận trước giờ reset & tự cất đồ dư khi túi đầy `36/36` ô.
+- **Nhiệm Vụ Ngày & Tuần (`/nv`, `/nv tuan`, `/quest`):**
+  - Kho **50 Nhiệm Vụ Ngày** & **75 Nhiệm Vụ Tuần** trải đều **7 phong cách chơi** (Thám hiểm/Quét Pokédex/Biome/Di chuyển, Săn bắt đa dạng, Chiến đấu/Trainer/Mega/Tera/Z-Move/Quái sinh tồn, Huấn luyện EV/Hyper Training/Hóa thạch/Lai giống, Câu cá/Apricorn/Berry/Chăm sóc, Khai thác quặng/Dân làng, và Sự kiện server Gacha/Thính/Bingo/Chợ Trời/World Boss).
+  - Mỗi ngày mở **15 Task Ngày** & mỗi tuần mở **15 Task Tuần** (giao diện chia 2 tab + nút `✨ Nhận Nhanh Tất Cả`), **reset lúc `04:00` sáng giờ Việt Nam (`Asia/Ho_Chi_Minh`)**.
+  - **3 Mốc Thưởng `5 / 10 / 15` nhân đôi quà mỗi bậc (`×1 → ×2 → ×4`)** cho cả Ngày lẫn Tuần (mốc 5 → mốc 10 gấp đôi → mốc 15 gấp 4 lần gốc!), mỗi task tuần đều tặng thêm `1 Locator Chip + 1 Master Ball`.
+  - **Hòm Thư Quà An Toàn:** Tự động gom sạch toàn bộ task & mốc `5/10/15` hoàn thành nhưng quên nhận trước giờ reset & tự cất đồ dư khi túi đầy `36/36` ô.
 - **Bảng Bingo Pokémon 5×5 (`/bingo`):**
   - **100% loài có thể spawn tự nhiên ngoài tự nhiên** (lọc trực tiếp từ `CobblemonSpawnPools.WORLD_SPAWN_POOL`, loại sạch loài không spawn / huyền thoại / hóa thạch / quá hiếm).
   - **Tô màu trực quan:** Ô mình đã bắt = nền **Xanh lá**, ô người khác trên server đã bắt (mình chưa bắt) = nền **Vàng** (hiện tên người đã bắt và vẫn bắt được để chuyển Xanh), ô chưa ai bắt = mô hình Pokémon 3D.
@@ -59,7 +60,7 @@ Mod **Hoạt động Server & Tối ưu RAM** với giao diện Chest GUI chốn
 
 ```text
 ├── legendary-world-boss/src/       # Mã nguồn Java + Mixin + fabric.mod.json (v2.2.9)
-├── cobbleverse-activities/src/     # Mã nguồn Java + fabric.mod.json (v1.3.0)
+├── cobbleverse-activities/src/     # Mã nguồn Java + fabric.mod.json (v1.4.0)
 ├── configs/                        # File config JSON mặc định cho server
 ├── datapacks/                      # Datapack Gacha (Master 10%, Cherish 0.8%, bật Hopper)
 ├── releases/                       # 2 file .jar đã biên dịch sẵn (chỉ cần copy vào server/mods/)
