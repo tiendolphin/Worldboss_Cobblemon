@@ -234,7 +234,7 @@ public class ActivitiesManager {
         }
 
         state.save(statePath);
-        LOGGER.info("[CobbleverseActivities] Ready (v1.4.1)! Daily={}/{}, Weekly={}/{}, Milestones=5/10/15(x1/x2/x4), Reset={} ({}), Bingo={}, MarketSlots={}, NextAirdrop={}m",
+        LOGGER.info("[CobbleverseActivities] Ready (v1.4.2)! Daily={}/{}, Weekly={}/{}, Milestones=5/10/15(x1/x2/x4), Reset={} ({}), Bingo={}, MarketSlots={}, NextAirdrop={}m",
             state.dailyQuests.size(), QuestCatalog.DAILY_POOL.size(),
             state.weeklyQuests.size(), QuestCatalog.WEEKLY_POOL.size(),
             String.format("%02d:00", config.dailyResetHour), config.resetTimeZone,
@@ -549,13 +549,25 @@ public class ActivitiesManager {
         return Math.max(0L, Duration.between(now, next).getSeconds());
     }
 
+    private boolean hasLegacyVanillaMobQuest(List<ActivitiesState.QuestDef> list) {
+        if (list == null) return false;
+        for (ActivitiesState.QuestDef q : list) {
+            if (q != null && (q.action == ActivitiesState.QuestAction.KILL_HOSTILE_MOB
+                || q.action == ActivitiesState.QuestAction.KILL_SPECIFIC_MOB
+                || q.action == ActivitiesState.QuestAction.KILL_SURVIVAL_BOSS)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void ensureQuestsUpToDate(boolean announce) {
         String dKey = todayKey();
-        if (!dKey.equals(state.currentDailyKey) || state.dailyQuests.size() != config.dailyQuestCount) {
+        if (!dKey.equals(state.currentDailyKey) || state.dailyQuests.size() != config.dailyQuestCount || hasLegacyVanillaMobQuest(state.dailyQuests)) {
             regenerateDailyQuests(announce);
         }
         String wKey = weekKey();
-        if (!wKey.equals(state.currentWeeklyKey) || state.weeklyQuests.size() != config.weeklyQuestCount) {
+        if (!wKey.equals(state.currentWeeklyKey) || state.weeklyQuests.size() != config.weeklyQuestCount || hasLegacyVanillaMobQuest(state.weeklyQuests)) {
             regenerateWeeklyQuests(announce);
         }
     }
@@ -930,6 +942,8 @@ public class ActivitiesManager {
             Pokemon orig = killed.getOriginalPokemon();
             Set<String> types = getTypeNames(orig);
             int level = orig != null ? orig.getLevel() : 1;
+            boolean isEvolved = orig != null && ((orig.getPreEvolution() != null)
+                || (orig.getForm() != null && orig.getForm().getPreEvolution() != null));
 
             for (BattleActor actor : battle.getActors()) {
                 if (actor.getType() == ActorType.PLAYER) {
@@ -942,6 +956,7 @@ public class ActivitiesManager {
                             case DEFEAT_TYPE_GROUP -> QuestCatalog.matchesTypeGroup(types, q.targetType);
                             case DEFEAT_MIN_LEVEL -> level >= parseParamInt(q.targetType, 40);
                             case DEFEAT_DIMENSION -> dim.equalsIgnoreCase(q.targetType);
+                            case DEFEAT_EVOLVED -> isEvolved;
                             default -> false;
                         }, 1, true, true);
                     }
@@ -3117,8 +3132,19 @@ public class ActivitiesManager {
             ChunkRamCleaner.CleanupReport cleanRep = ChunkRamCleaner.runFullCleanup(server, true, false);
             t7RamChunkCleanup = !ramLines.isEmpty() && cleanRep.chunksAfter() <= cleanRep.chunksBefore() && cleanRep.heapMaxMb() > 0;
 
-            // --- TEST 8: 50 Daily + 75 Weekly Catalog, 7-Pillar Balanced 15-Task Pick, Live 5/10/15 x1/x2/x4 Milestone Claims & Tabbed /nv GUI ---
+            // --- TEST 8: 50 Daily + 75 Weekly Catalog (ZERO vanilla hostile mob quests!), 7-Pillar Balanced 15-Task Pick, Live 5/10/15 x1/x2/x4 Milestone Claims & Tabbed /nv GUI ---
             boolean okPoolSizes = (QuestCatalog.DAILY_POOL.size() == 50) && (QuestCatalog.WEEKLY_POOL.size() == 75);
+            boolean noVanillaMobQuests = true;
+            for (QuestCatalog.QuestTemplate t : QuestCatalog.DAILY_POOL) {
+                if (t.action() == ActivitiesState.QuestAction.KILL_HOSTILE_MOB
+                    || t.action() == ActivitiesState.QuestAction.KILL_SPECIFIC_MOB
+                    || t.action() == ActivitiesState.QuestAction.KILL_SURVIVAL_BOSS) noVanillaMobQuests = false;
+            }
+            for (QuestCatalog.QuestTemplate t : QuestCatalog.WEEKLY_POOL) {
+                if (t.action() == ActivitiesState.QuestAction.KILL_HOSTILE_MOB
+                    || t.action() == ActivitiesState.QuestAction.KILL_SPECIFIC_MOB
+                    || t.action() == ActivitiesState.QuestAction.KILL_SURVIVAL_BOSS) noVanillaMobQuests = false;
+            }
             Set<String> dailyPillars = new HashSet<>();
             Set<String> dailyIds = new HashSet<>();
             for (ActivitiesState.QuestDef q : state.dailyQuests) {
@@ -3155,7 +3181,7 @@ public class ActivitiesManager {
 
             int execNvDaily = dispatcher.execute("nv", nonOpSrc);
             int execNvWeekly = dispatcher.execute("nv tuan", nonOpSrc);
-            t8QuestPoolAndMilestones = okPoolSizes && okBalanced && okDouble && (execNvDaily == 1) && (execNvWeekly == 1);
+            t8QuestPoolAndMilestones = okPoolSizes && noVanillaMobQuests && okBalanced && okDouble && (execNvDaily == 1) && (execNvWeekly == 1);
 
         } catch (Throwable t) {
             LOGGER.error("[CobbleverseActivities] Self-test threw exception!", t);

@@ -49,6 +49,7 @@ public class ActivitiesState {
         USE_BATTLE_GIMMICK,
         DEFEAT_DIMENSION,
         DEFEAT_TYPE_GROUP,
+        DEFEAT_EVOLVED,
         KILL_HOSTILE_MOB,
         KILL_SPECIFIC_MOB,
         KILL_SURVIVAL_BOSS,

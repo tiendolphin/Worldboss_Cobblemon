@@ -98,10 +98,10 @@ public final class QuestCatalog {
             "Hạ gục 4 Pokémon tại Nether", 4, "minecraft:magma_cream"),
         new QuestTemplate("D25", PILLAR_COMBAT, "defeat_elite_grp", ActivitiesState.QuestAction.DEFEAT_TYPE_GROUP, "elite",
             "Hạ gục 4 Pokémon nhóm Huyền Bí / Rồng / Thép", 4, "minecraft:dragon_breath"),
-        new QuestTemplate("D26", PILLAR_COMBAT, "kill_mob", ActivitiesState.QuestAction.KILL_HOSTILE_MOB, "",
-            "Hạ gục 15 quái vật Minecraft", 15, "minecraft:bow"),
-        new QuestTemplate("D27", PILLAR_COMBAT, "kill_ender_blaze", ActivitiesState.QuestAction.KILL_SPECIFIC_MOB, "ender_blaze",
-            "Hạ gục 3 Enderman hoặc Blaze", 3, "minecraft:ender_pearl"),
+        new QuestTemplate("D26", PILLAR_COMBAT, "defeat_grp_elem", ActivitiesState.QuestAction.DEFEAT_TYPE_GROUP, "elemental",
+            "Hạ gục 4 Pokémon nhóm Nguyên Tố (Lửa/Nước/Cỏ/Điện)", 4, "minecraft:blaze_powder"),
+        new QuestTemplate("D27", PILLAR_COMBAT, "defeat_grp_nat", ActivitiesState.QuestAction.DEFEAT_TYPE_GROUP, "nature",
+            "Hạ gục 4 Pokémon nhóm Tự Nhiên (Đất/Đá/Bọ/Bay/Độc)", 4, "minecraft:feather"),
 
         // ==================== 4. HUẤN LUYỆN PRO, TIẾN HÓA & LAI GIỐNG (7: D28-D34) ====================
         new QuestTemplate("D28", PILLAR_TRAIN, "levelup", ActivitiesState.QuestAction.LEVEL_UP_ANY, "",
@@ -236,12 +236,12 @@ public final class QuestCatalog {
             "Hạ gục 10 Pokémon tại The End", 10, "minecraft:chorus_fruit"),
         new QuestTemplate("W36", PILLAR_COMBAT, "defeat_elite_grp", ActivitiesState.QuestAction.DEFEAT_TYPE_GROUP, "elite",
             "Hạ gục 15 Pokémon nhóm Rồng/Thép/Tiên/Tâm Linh/Ma", 15, "minecraft:dragon_breath"),
-        new QuestTemplate("W37", PILLAR_COMBAT, "kill_mob", ActivitiesState.QuestAction.KILL_HOSTILE_MOB, "",
-            "Hạ gục 80 quái vật Minecraft", 80, "minecraft:bow"),
-        new QuestTemplate("W38", PILLAR_COMBAT, "kill_nether_end_mob", ActivitiesState.QuestAction.KILL_SPECIFIC_MOB, "nether_end_elite",
-            "Hạ gục 15 Blaze / Wither Skeleton / Enderman", 15, "minecraft:blaze_rod"),
-        new QuestTemplate("W39", PILLAR_COMBAT, "kill_boss", ActivitiesState.QuestAction.KILL_SURVIVAL_BOSS, "",
-            "Hạ gục 1 Boss Minecraft (Wither/Warden/Elder Guardian) hoặc 3 Evoker", 3, "minecraft:wither_skeleton_skull"),
+        new QuestTemplate("W37", PILLAR_COMBAT, "defeat_grp_elem", ActivitiesState.QuestAction.DEFEAT_TYPE_GROUP, "elemental",
+            "Hạ gục 20 Pokémon nhóm Nguyên Tố (Lửa/Nước/Cỏ/Điện)", 20, "minecraft:blaze_powder"),
+        new QuestTemplate("W38", PILLAR_COMBAT, "defeat_grp_nat", ActivitiesState.QuestAction.DEFEAT_TYPE_GROUP, "nature",
+            "Hạ gục 20 Pokémon nhóm Tự Nhiên (Đất/Đá/Bọ/Bay/Độc)", 20, "minecraft:feather"),
+        new QuestTemplate("W39", PILLAR_COMBAT, "defeat_evolved", ActivitiesState.QuestAction.DEFEAT_EVOLVED, "",
+            "Hạ gục 15 Pokémon ở dạng đã tiến hóa (bậc 2+)", 15, "minecraft:netherite_axe"),
 
         // ==================== 4. HUẤN LUYỆN CHUYÊN SÂU, HÓA THẠCH & LAI GIỐNG (11: W40-W50) ====================
         new QuestTemplate("W40", PILLAR_TRAIN, "fossil", ActivitiesState.QuestAction.REVIVE_FOSSIL, "",
