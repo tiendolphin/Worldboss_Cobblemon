@@ -15,8 +15,25 @@ public final class ActivitiesCommands {
     private ActivitiesCommands() {}
 
     public static void register(CommandDispatcher<class_2168> dispatcher, ActivitiesManager manager) {
+        // /menu, /hub, /chucnang — 100% PURE public Server Feature Hub GUI (no need to memorize commands!)
+        for (String alias : new String[]{"menu", "hub", "chucnang"}) {
+            dispatcher.register(
+                class_2170.method_9247(alias)
+                    .requires(src -> true)
+                    .executes(ctx -> {
+                        class_3222 p = ctx.getSource().method_44023();
+                        if (p == null) {
+                            ctx.getSource().method_9226(() -> txt("COBBLEVERSE Hub: /menu | /nv | /bingo | /chotroi | /thinh | /wb", GOLD), false);
+                            return 1;
+                        }
+                        manager.openHubMenu(p);
+                        return 1;
+                    })
+            );
+        }
+
         // 100% PUBLIC player commands (explicit .requires(src -> true), ZERO OP subcommands attached to /chotroi!)
-        for (String alias : new String[]{"nv", "quest", "quests", "menu"}) {
+        for (String alias : new String[]{"nv", "quest", "quests"}) {
             dispatcher.register(
                 class_2170.method_9247(alias)
                     .requires(src -> true)

@@ -56,11 +56,12 @@ public class ActivitiesConfig {
     // ==================== 2. SHARED 5x5 POKEMON BINGO ====================
     public int bingoResetDays = 3; // Shared 5x5 board resets every 3 days (configurable: 1 = daily, 3 = 3 days, 7 = weekly)
     public int bingoCellExpCandyXL = 8;
+    public long bingoCellDollars = 8_000L;
 
     public int bingoLineEnchantedGoldenApples = 2;
     public int bingoLineMasterBalls = 2;
-    public long bingoLineFirstBloodDollars = 35_000L;
-    public long bingoLineNormalDollars = 15_000L;
+    public long bingoLineFirstBloodDollars = 43_000L;
+    public long bingoLineNormalDollars = 23_000L;
 
     public int bingoBlackoutExpCandyXL = 64;
     public int bingoBlackoutEnchantedGoldenApples = 12;

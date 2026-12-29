@@ -13,6 +13,9 @@ import com.cobblemon.mod.common.api.events.pokemon.evolution.EvolutionCompleteEv
 import com.cobblemon.mod.common.api.pokemon.Natures;
 import com.cobblemon.mod.common.api.pokemon.PokemonSpecies;
 import com.cobblemon.mod.common.api.pokemon.stats.Stats;
+import com.cobblemon.mod.common.api.spawning.CobblemonSpawnPools;
+import com.cobblemon.mod.common.api.spawning.detail.PokemonSpawnDetail;
+import com.cobblemon.mod.common.api.spawning.detail.SpawnDetail;
 import com.cobblemon.mod.common.api.storage.party.PlayerPartyStore;
 import com.cobblemon.mod.common.api.storage.pc.PCStore;
 import com.cobblemon.mod.common.api.types.ElementalType;
@@ -33,6 +36,7 @@ import net.minecraft.class_1531;
 import net.minecraft.class_1799;
 import net.minecraft.class_2248;
 import net.minecraft.class_2338;
+import net.minecraft.class_2390;
 import net.minecraft.class_2398;
 import net.minecraft.class_2561;
 import net.minecraft.class_3213;
@@ -42,6 +46,7 @@ import net.minecraft.class_3417;
 import net.minecraft.class_3419;
 import net.minecraft.class_5250;
 import net.minecraft.server.MinecraftServer;
+import org.joml.Vector3f;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -57,6 +62,7 @@ import static com.cobbleverse.activities.RewardHelper.*;
 public class ActivitiesManager {
     private static final Logger LOGGER = LoggerFactory.getLogger("CobbleverseActivities");
     private static final String AIRDROP_HOLOGRAM_TAG = "cva_airdrop_hologram";
+    private static final class_2390 RED_AIRDROP_DUST = new class_2390(new Vector3f(1.0f, 0.08f, 0.08f), 2.8f);
 
     private static final String ITEM_KOBAN = "cobbledgacha:koban_coin";
     private static final String ITEM_LOCATOR_CHIP = "lumymon:locator_chip";
@@ -190,7 +196,7 @@ public class ActivitiesManager {
         }
 
         state.save(statePath);
-        LOGGER.info("[CobbleverseActivities] Ready (v1.2.4)! Daily={}, Weekly={}, Reset={} ({}), Bingo={}, MarketSlots={}, NextAirdrop={}m",
+        LOGGER.info("[CobbleverseActivities] Ready (v1.3.0)! Daily={}, Weekly={}, Reset={} ({}), Bingo={}, MarketSlots={}, NextAirdrop={}m",
             state.dailyQuests.size(), state.weeklyQuests.size(),
             String.format("%02d:00", config.dailyResetHour), config.resetTimeZone,
             state.bingo.speciesIds.size(),
@@ -1050,18 +1056,66 @@ public class ActivitiesManager {
         }
     }
 
-    public void regenerateBingoBoard(boolean announce) {
-        List<Species> candidates = new ArrayList<>();
-        for (Species sp : PokemonSpecies.getImplemented()) {
-            Set<String> labels = sp.getLabels();
-            if (labels.contains("legendary") || labels.contains("mythical")
-                || labels.contains("ultra_beast") || labels.contains("paradox")
-                || labels.contains("fossil")) {
-                continue;
+    /**
+     * Returns the exact set of non-legendary, wild-spawnable Species actively present in Cobblemon's WORLD_SPAWN_POOL
+     * (including all COBBLEVERSE region datapacks), so unspawnable / gift-only / evolution-only Pokemon NEVER appear on Bingo!
+     */
+    private List<Species> collectWildSpawnableBingoCandidates(boolean allowUltraRare) {
+        Map<String, Species> byCanonical = new LinkedHashMap<>();
+        try {
+            var pool = CobblemonSpawnPools.WORLD_SPAWN_POOL;
+            if (pool != null && pool.getDetails() != null) {
+                for (SpawnDetail detail : pool.getDetails()) {
+                    if (!(detail instanceof PokemonSpawnDetail psd)) continue;
+                    if (!psd.isValid() || psd.getWeight() <= 0.0f) continue;
+                    String bucket = psd.getBucket();
+                    if (!allowUltraRare && "ultra-rare".equalsIgnoreCase(bucket)) continue;
+                    if (psd.getPokemon() == null) continue;
+                    String rawSpecies = psd.getPokemon().getSpecies();
+                    if (rawSpecies == null || rawSpecies.isBlank()) continue;
+                    // Skip spawn entries whose biome set resolved to empty when biome conditions exist
+                    if (psd.getConditions() != null && !psd.getConditions().isEmpty()
+                        && psd.getValidBiomes() != null && psd.getValidBiomes().isEmpty()) {
+                        continue;
+                    }
+                    Species sp = resolveSpecies(rawSpecies);
+                    if (sp == null || !sp.getImplemented()) continue;
+                    Set<String> labels = sp.getLabels();
+                    if (labels.contains("legendary") || labels.contains("mythical")
+                        || labels.contains("ultra_beast") || labels.contains("paradox")
+                        || labels.contains("fossil")) {
+                        continue;
+                    }
+                    if (computeBst(sp) > 540) continue;
+                    byCanonical.putIfAbsent(sp.getResourceIdentifier().toString(), sp);
+                }
             }
-            if (computeBst(sp) > 540) continue;
-            candidates.add(sp);
+        } catch (Throwable t) {
+            LOGGER.warn("[CobbleverseActivities] Failed reading CobblemonSpawnPools.WORLD_SPAWN_POOL: {}", t.getMessage());
         }
+        return new ArrayList<>(byCanonical.values());
+    }
+
+    public void regenerateBingoBoard(boolean announce) {
+        List<Species> candidates = collectWildSpawnableBingoCandidates(false);
+        if (candidates.size() < 25) {
+            candidates = collectWildSpawnableBingoCandidates(true);
+        }
+        if (candidates.size() < 25) {
+            // Ultimate fallback if spawn pool isn't populated yet
+            candidates = new ArrayList<>();
+            for (Species sp : PokemonSpecies.getImplemented()) {
+                Set<String> labels = sp.getLabels();
+                if (labels.contains("legendary") || labels.contains("mythical")
+                    || labels.contains("ultra_beast") || labels.contains("paradox")
+                    || labels.contains("fossil")) {
+                    continue;
+                }
+                if (computeBst(sp) > 540) continue;
+                candidates.add(sp);
+            }
+        }
+        LOGGER.info("[CobbleverseActivities] Bingo wild-spawnable pool size: {}", candidates.size());
         Collections.shuffle(candidates, rng);
 
         ActivitiesState.BingoBoard b = new ActivitiesState.BingoBoard();
@@ -1081,9 +1135,11 @@ public class ActivitiesManager {
 
         if (announce && server != null) {
             broadcast(txt("🎯 [BINGO 5×5 MỚI] ", AQUA, BOLD)
-                .method_10852(txt("Bảng Bingo chung 25 loài Pokémon vừa được làm mới (" + config.bingoResetDays + " ngày)! Gõ ", YELLOW))
+                .method_10852(txt("Bảng Bingo chung 25 loài Pokémon (100% spawn tự nhiên, " + config.bingoResetDays + " ngày) vừa mở! Gõ ", YELLOW))
                 .method_10852(txt("/bingo", GREEN, BOLD))
-                .method_10852(txt(" để đua First-Blood ăn thưởng ngay!", WHITE)));
+                .method_10852(txt(" hoặc ", WHITE))
+                .method_10852(txt("/menu", AQUA, BOLD))
+                .method_10852(txt(" để săn thưởng ngay!", WHITE)));
         }
     }
 
@@ -1103,13 +1159,17 @@ public class ActivitiesManager {
 
         String pid = player.method_5667().toString();
         String pName = player.method_5477().getString();
+        state.bingo.playerNames.put(pid, pName);
         ActivitiesState.PlayerBingoProgress prog = state.bingo.players.computeIfAbsent(pid, k -> new ActivitiesState.PlayerBingoProgress());
         if (!prog.caughtCells.add(cellIdx)) {
             return;
         }
 
         String spName = state.bingo.speciesNames.get(cellIdx);
-        // Immediate reward for catching 1 Bingo Pokemon: 8 Exp Candy XL!
+        // Immediate reward for catching 1 Bingo Pokemon: 8 Exp Candy XL + 8,000 CobbleDollars!
+        if (config.bingoCellDollars > 0L) {
+            addBalance(player, config.bingoCellDollars);
+        }
         if (config.bingoCellExpCandyXL > 0) {
             Map<String, Integer> cellItems = new LinkedHashMap<>();
             cellItems.put(ITEM_EXP_XL, config.bingoCellExpCandyXL);
@@ -1119,7 +1179,7 @@ public class ActivitiesManager {
             .method_10852(txt("Bạn vừa đánh dấu ô ", WHITE))
             .method_10852(txt(spName, GREEN, BOLD))
             .method_10852(txt(" (" + prog.caughtCells.size() + "/25) — Thưởng ngay: ", GRAY))
-            .method_10852(txt("+" + config.bingoCellExpCandyXL + " Exp Candy XL!", YELLOW, BOLD)));
+            .method_10852(txt("+" + config.bingoCellExpCandyXL + " Exp Candy XL + " + fmtNum(config.bingoCellDollars) + " CD!", YELLOW, BOLD)));
         player.method_17356(class_3417.field_14709, class_3419.field_15248, 0.9f, 1.3f);
 
         for (int lineIdx = 0; lineIdx < BINGO_LINES.length; lineIdx++) {
@@ -1193,9 +1253,23 @@ public class ActivitiesManager {
         return (idx == 10) ? "Đường chéo chính (↘)" : "Đường chéo phụ (↙)";
     }
 
+    private List<String> getOtherCatchersForCell(int cellIdx, String viewerPid) {
+        List<String> names = new ArrayList<>();
+        for (Map.Entry<String, ActivitiesState.PlayerBingoProgress> e : state.bingo.players.entrySet()) {
+            if (e.getKey().equals(viewerPid)) continue;
+            ActivitiesState.PlayerBingoProgress p = e.getValue();
+            if (p != null && p.caughtCells != null && p.caughtCells.contains(cellIdx)) {
+                String n = state.bingo.playerNames.getOrDefault(e.getKey(), "Trainer");
+                names.add(n);
+            }
+        }
+        return names;
+    }
+
     public void openBingoMenu(class_3222 player) {
         ensureBingoUpToDate(false);
         String pid = player.method_5667().toString();
+        state.bingo.playerNames.put(pid, player.method_5477().getString());
         ActivitiesState.PlayerBingoProgress prog = state.bingo.players.computeIfAbsent(pid, k -> new ActivitiesState.PlayerBingoProgress());
         long remainSec = Math.max(0L, (state.bingo.expiresAtMs - System.currentTimeMillis()) / 1000L);
 
@@ -1210,27 +1284,40 @@ public class ActivitiesManager {
 
                 String spId = state.bingo.speciesIds.get(cell);
                 String spName = state.bingo.speciesNames.get(cell);
-                boolean caught = prog.caughtCells.contains(cell);
+                boolean selfCaught = prog.caughtCells.contains(cell);
+                List<String> othersCaught = getOtherCatchersForCell(cell, pid);
 
-                if (caught) {
+                if (selfCaught) {
+                    List<class_2561> lore = new ArrayList<>();
+                    lore.add(uiText("Trạng thái: BẠN ĐÃ BẮT! (Ô Xanh)", GREEN, BOLD));
+                    if (!othersCaught.isEmpty()) {
+                        lore.add(uiText("Đồng đội cũng đã bắt: " + String.join(", ", othersCaught), YELLOW));
+                    }
+                    lore.add(uiText("Ô #" + (cell + 1) + " (Hàng " + (row + 1) + ", Cột " + (col + 1) + ")", GRAY));
                     menu.setSlot(guiSlot, makeIcon("minecraft:lime_stained_glass_pane", 1,
-                        uiText("✔ " + spName, GREEN, BOLD),
-                        List.of(
-                            uiText("Trạng thái: ĐÃ BẮT!", GREEN),
-                            uiText("Ô #" + (cell + 1) + " (Hàng " + (row + 1) + ", Cột " + (col + 1) + ")", GRAY)
-                        ), true), null);
+                        uiText("✔ " + spName, GREEN, BOLD), lore, true), null);
+                } else if (!othersCaught.isEmpty()) {
+                    List<class_2561> lore = new ArrayList<>();
+                    lore.add(uiText("Trạng thái: Đã có người trong SV bắt! (Ô Vàng)", YELLOW, BOLD));
+                    lore.add(uiText("Người đã bắt: " + String.join(", ", othersCaught), AQUA));
+                    lore.add(uiText("Hãy bắt " + spName + " để tô XANH ô của bạn!", WHITE));
+                    lore.add(uiText("Thưởng ô: +" + config.bingoCellExpCandyXL + " Exp Candy XL + " + fmtNum(config.bingoCellDollars) + " CD", GOLD));
+                    lore.add(uiText("Ô #" + (cell + 1) + " (Hàng " + (row + 1) + ", Cột " + (col + 1) + ")", GRAY));
+                    menu.setSlot(guiSlot, makeIcon("minecraft:yellow_stained_glass_pane", 1,
+                        uiText("★ " + spName + " [SV đã bắt]", YELLOW, BOLD), lore, true), null);
                 } else {
                     Species sp = resolveSpecies(spId);
                     class_1799 stack;
                     if (sp != null) {
                         stack = PokemonItem.from(sp);
-                        decorate(stack, uiText("? " + spName, YELLOW, BOLD), List.of(
-                            uiText("Trạng thái: Chưa bắt", RED),
+                        decorate(stack, uiText("? " + spName, WHITE, BOLD), List.of(
+                            uiText("Trạng thái: Chưa ai trong SV bắt", RED),
                             uiText("Hãy đi săn và bắt " + spName + "!", WHITE),
+                            uiText("Thưởng ô: +" + config.bingoCellExpCandyXL + " Exp Candy XL + " + fmtNum(config.bingoCellDollars) + " CD", GOLD),
                             uiText("Ô #" + (cell + 1) + " (Hàng " + (row + 1) + ", Cột " + (col + 1) + ")", GRAY)
                         ), false);
                     } else {
-                        stack = makeIcon(ITEM_ULTRA_BALL, 1, uiText("? " + spName, YELLOW, BOLD), List.of(
+                        stack = makeIcon(ITEM_ULTRA_BALL, 1, uiText("? " + spName, WHITE, BOLD), List.of(
                             uiText("Hãy đi săn và bắt " + spName + "!", WHITE)
                         ), false);
                     }
@@ -1239,22 +1326,24 @@ public class ActivitiesManager {
             }
         }
 
-        menu.setSlot(0, makeIcon("minecraft:clock", 1, uiText("⏱ THỜI GIAN BẢNG BINGO", GOLD, BOLD), List.of(
+        menu.setSlot(0, makeIcon("minecraft:clock", 1, uiText("⏱ THỜI GIAN & CHÚ THÍCH MÀU", GOLD, BOLD), List.of(
             uiText("Còn lại: " + fmtTime(remainSec), AQUA),
             uiText("Đã bắt: " + prog.caughtCells.size() + " / 25 ô", GREEN),
             uiText("Đã nối: " + prog.claimedLines.size() + " / 12 đường", YELLOW),
             uiText(" ", GRAY),
-            uiText("Đủ 5 ô thẳng/chéo sẽ TỰ ĐỘNG trao thưởng!", WHITE)
+            uiText("■ Xanh lá: Bạn đã bắt", GREEN),
+            uiText("■ Vàng: Người khác trong SV đã bắt", YELLOW),
+            uiText("■ Hình 3D: Chưa ai trong SV bắt", WHITE)
         ), false), null);
 
         menu.setSlot(9, makeIcon(ITEM_NOTCH_APPLE, 1, uiText("🔥 THƯỞNG MỖI Ô & MỖI HÀNG", GOLD, BOLD), List.of(
             uiText("Mỗi lần bắt trúng 1 ô (1 con):", AQUA),
-            uiText(" + " + config.bingoCellExpCandyXL + " Exp Candy XL ngay lập tức!", GREEN, BOLD),
+            uiText(" + " + config.bingoCellExpCandyXL + " Exp Candy XL + " + fmtNum(config.bingoCellDollars) + " CD!", GREEN, BOLD),
             uiText(" ", GRAY),
             uiText("Nối xong 1 hàng (5 ô ngang/dọc/chéo):", YELLOW),
             uiText(" + " + config.bingoLineEnchantedGoldenApples + " Táo Vàng Phù Phép", GOLD, BOLD),
             uiText(" + " + config.bingoLineMasterBalls + " Master Ball", DARK_PURPLE, BOLD),
-            uiText(" + " + fmtNum(config.bingoLineFirstBloodDollars) + " CD (First-Blood) / " + fmtNum(config.bingoLineNormalDollars) + " CD", GRAY)
+            uiText(" + " + fmtNum(config.bingoLineFirstBloodDollars) + " CD (First-Blood) / " + fmtNum(config.bingoLineNormalDollars) + " CD", YELLOW)
         ), true), null);
 
         List<class_2561> fbLore = new ArrayList<>();
@@ -1690,21 +1779,16 @@ public class ActivitiesManager {
             }
             updateAirdropBossBar();
 
-            // Bright 40-block vertical sky-beam every 2s whenever ANY player is within 128 blocks (super easy to spot in forests, zero lag!)
+            // Forced crimson-red vertical laser dust pillar every 2s for players within 256 blocks (reinforces the real Red Beacon beam!)
             if (tickCounter % 40 == 0) {
                 class_3218 overworld = srv.method_30002();
-                boolean anyoneNear = false;
                 for (class_3222 p : srv.method_3760().method_14571()) {
-                    if (p.method_37908() == overworld && p.method_5649(d.x + 0.5, d.y + 0.5, d.z + 0.5) <= 128.0 * 128.0) {
-                        anyoneNear = true;
-                        break;
+                    if (p.method_37908() == overworld && p.method_5649(d.x + 0.5, d.y + 0.5, d.z + 0.5) <= 256.0 * 256.0) {
+                        for (int dy = 1; dy <= 65; dy += 2) {
+                            overworld.method_14166(p, RED_AIRDROP_DUST, true, d.x + 0.5, d.y + 0.5 + dy, d.z + 0.5, 3, 0.14, 0.45, 0.14, 0.0);
+                        }
+                        overworld.method_14166(p, class_2398.field_11248, true, d.x + 0.5, d.y + 2.0, d.z + 0.5, 5, 0.25, 1.5, 0.25, 0.06);
                     }
-                }
-                if (anyoneNear) {
-                    for (int dy = 1; dy <= 40; dy += 2) {
-                        overworld.method_14199(class_2398.field_11207, d.x + 0.5, d.y + 0.5 + dy, d.z + 0.5, 2, 0.12, 0.4, 0.12, 0.01);
-                    }
-                    overworld.method_14199(class_2398.field_11248, d.x + 0.5, d.y + 2.0, d.z + 0.5, 6, 0.3, 1.5, 0.3, 0.08);
                 }
             }
             return;
@@ -1763,13 +1847,41 @@ public class ActivitiesManager {
         try {
             forcedByUs = overworld.method_17988(chunkX, chunkZ, true);
             class_2338 chestPos = new class_2338(drop.x, drop.y, drop.z);
-            class_2338 basePos = chestPos.method_10074();
-            drop.originalChestBlockId = getBlockId(overworld.method_8320(chestPos).method_26204());
-            drop.originalBaseBlockId = getBlockId(overworld.method_8320(basePos).method_26204());
+            class_2338 glassPos = chestPos.method_10074();       // y - 1: red_stained_glass (tints Beacon beam RED!)
+            class_2338 beaconPos = glassPos.method_10074();     // y - 2: beacon (shoots beam through glass & ender chest to Y=320!)
 
-            class_2248 goldBlock = resolveBlock("minecraft:gold_block", "minecraft:stone");
+            drop.originalChestBlockId = getBlockId(overworld.method_8320(chestPos).method_26204());
+            drop.originalBaseBlockId = getBlockId(overworld.method_8320(glassPos).method_26204());
+            drop.savedBlocks.clear();
+
+            // Save ALL 12 original blocks BEFORE placing our indestructible Red Beacon Airdrop structure!
+            drop.savedBlocks.add(new ActivitiesState.SavedBlock(chestPos.method_10263(), chestPos.method_10264(), chestPos.method_10260(),
+                getBlockId(overworld.method_8320(chestPos).method_26204())));
+            drop.savedBlocks.add(new ActivitiesState.SavedBlock(glassPos.method_10263(), glassPos.method_10264(), glassPos.method_10260(),
+                getBlockId(overworld.method_8320(glassPos).method_26204())));
+            drop.savedBlocks.add(new ActivitiesState.SavedBlock(beaconPos.method_10263(), beaconPos.method_10264(), beaconPos.method_10260(),
+                getBlockId(overworld.method_8320(beaconPos).method_26204())));
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    class_2338 bp = new class_2338(drop.x + dx, drop.y - 3, drop.z + dz);
+                    drop.savedBlocks.add(new ActivitiesState.SavedBlock(bp.method_10263(), bp.method_10264(), bp.method_10260(),
+                        getBlockId(overworld.method_8320(bp).method_26204())));
+                }
+            }
+
+            class_2248 goldBlock = resolveBlock("minecraft:gold_block", "minecraft:iron_block");
+            class_2248 beaconBlock = resolveBlock("minecraft:beacon", "minecraft:gold_block");
+            class_2248 redGlass = resolveBlock("minecraft:red_stained_glass", "minecraft:gold_block");
             class_2248 enderChest = resolveBlock("minecraft:ender_chest", "minecraft:chest");
-            overworld.method_8652(basePos, goldBlock.method_9564(), 3);
+
+            // Place 3x3 gold pyramid base (y-3) -> beacon (y-2) -> red_stained_glass (y-1) -> ender_chest (y)
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    overworld.method_8652(new class_2338(drop.x + dx, drop.y - 3, drop.z + dz), goldBlock.method_9564(), 3);
+                }
+            }
+            overworld.method_8652(beaconPos, beaconBlock.method_9564(), 3);
+            overworld.method_8652(glassPos, redGlass.method_9564(), 3);
             overworld.method_8652(chestPos, enderChest.method_9564(), 3);
 
             // Spawn invisible 0-hitbox Marker ArmorStand floating label above the chest (BUG-04 rule: set state BEFORE addFreshEntity!)
@@ -1808,7 +1920,7 @@ public class ActivitiesManager {
             .method_10852(txt("(" + drop.x + ", " + drop.y + ", " + drop.z + ")", AQUA, BOLD))
             .method_10852(txt(" [" + drop.biomeName + "]", GREEN)));
         broadcast(txt("▶ Ngoại hình: ", GRAY)
-            .method_10852(txt("Rương Ender trên Khối Vàng + Cột tia sáng 40 block + Biển chữ nổi!", YELLOW)));
+            .method_10852(txt("Rương Ender + CỘT TIA ĐỎ BEACON bắn thẳng lên trời + Biển chữ nổi!", RED, BOLD)));
         broadcast(txt("▶ Thời gian: ", GRAY)
             .method_10852(txt(config.airdropDurationMinutes + " phút", YELLOW, BOLD))
             .method_10852(txt(" — Bấm chuột phải nhận quà riêng (Người ĐẦU TIÊN ăn thêm Gói Tốc Độ)!", WHITE)));
@@ -1827,13 +1939,30 @@ public class ActivitiesManager {
         if (state.activeAirdrop == null || server == null) return false;
         if (world != server.method_30002()) return false;
         ActivitiesState.ActiveAirdrop d = state.activeAirdrop;
+        int px = pos.method_10263();
+        int py = pos.method_10264();
+        int pz = pos.method_10260();
+        if (px == d.x && pz == d.z && (py == d.y || py == d.y - 1 || py == d.y - 2)) {
+            return true;
+        }
+        return py == d.y - 3 && Math.abs(px - d.x) <= 1 && Math.abs(pz - d.z) <= 1;
+    }
+
+    private boolean isAirdropLootTarget(class_3218 world, class_2338 pos) {
+        if (state.activeAirdrop == null || server == null) return false;
+        if (world != server.method_30002()) return false;
+        ActivitiesState.ActiveAirdrop d = state.activeAirdrop;
         return pos.method_10263() == d.x && pos.method_10260() == d.z
             && (pos.method_10264() == d.y || pos.method_10264() == d.y - 1);
     }
 
     public class_1269 onUseBlock(class_3222 player, class_3218 world, class_1268 hand, class_2338 pos) {
         if (hand != class_1268.field_5808) return class_1269.field_5811;
-        if (!isAirdropBlock(world, pos)) return class_1269.field_5811; // Accepts clicking EITHER Ender Chest OR Gold Block pedestal!
+        if (!isAirdropBlock(world, pos)) return class_1269.field_5811;
+        if (!isAirdropLootTarget(world, pos)) {
+            // Block opening buried Beacon GUI cleanly
+            return class_1269.field_5812;
+        }
 
         ActivitiesState.ActiveAirdrop d = state.activeAirdrop;
         String pid = player.method_5667().toString();
@@ -1947,12 +2076,20 @@ public class ActivitiesManager {
         boolean forcedByUs = false;
         try {
             forcedByUs = overworld.method_17988(chunkX, chunkZ, true);
-            class_2338 chestPos = new class_2338(d.x, d.y, d.z);
-            class_2338 basePos = chestPos.method_10074();
-            class_2248 origChest = resolveBlock(d.originalChestBlockId, "minecraft:air");
-            class_2248 origBase = resolveBlock(d.originalBaseBlockId, "minecraft:grass_block");
-            overworld.method_8652(chestPos, origChest.method_9564(), 3);
-            overworld.method_8652(basePos, origBase.method_9564(), 3);
+            if (d.savedBlocks != null && !d.savedBlocks.isEmpty()) {
+                for (ActivitiesState.SavedBlock sb : d.savedBlocks) {
+                    class_2338 bp = new class_2338(sb.x, sb.y, sb.z);
+                    class_2248 orig = resolveBlock(sb.blockId, (sb.y == d.y) ? "minecraft:air" : "minecraft:dirt");
+                    overworld.method_8652(bp, orig.method_9564(), 3);
+                }
+            } else {
+                class_2338 chestPos = new class_2338(d.x, d.y, d.z);
+                class_2338 basePos = chestPos.method_10074();
+                class_2248 origChest = resolveBlock(d.originalChestBlockId, "minecraft:air");
+                class_2248 origBase = resolveBlock(d.originalBaseBlockId, "minecraft:grass_block");
+                overworld.method_8652(chestPos, origChest.method_9564(), 3);
+                overworld.method_8652(basePos, origBase.method_9564(), 3);
+            }
 
             // Clean up hologram ArmorStand
             if (d.hologramUuid != null) {
@@ -2119,19 +2256,30 @@ public class ActivitiesManager {
                 && countItemInInv(bot, ITEM_MASTER_BALL) == 1
                 && countItemInInv(bot, ITEM_KOBAN) == config.weeklyTaskKobanCoins;
 
-            // --- TEST 3: Airdrop spawn + hologram + block protection + right-click claim + duplicate block + clean clear ---
+            // --- TEST 3: Airdrop spawn + Red Beacon pillar (12 saved blocks) + hologram + anti-break + right-click claim + clean restore ---
             bot.method_31548().method_5448();
             ActivitiesState.ActiveAirdrop drop = spawnAirdrop(null, null);
             class_2338 chestPos = new class_2338(drop.x, drop.y, drop.z);
-            class_2338 basePos = chestPos.method_10074();
-            boolean blocksProtected = isAirdropBlock(overworld, chestPos) && isAirdropBlock(overworld, basePos);
+            class_2338 glassPos = chestPos.method_10074();
+            class_2338 beaconPos = glassPos.method_10074();
+            class_2338 baseCorner = new class_2338(drop.x + 1, drop.y - 3, drop.z - 1);
+            boolean redBeaconPlaced = "minecraft:ender_chest".equals(getBlockId(overworld.method_8320(chestPos).method_26204()))
+                && "minecraft:red_stained_glass".equals(getBlockId(overworld.method_8320(glassPos).method_26204()))
+                && "minecraft:beacon".equals(getBlockId(overworld.method_8320(beaconPos).method_26204()))
+                && "minecraft:gold_block".equals(getBlockId(overworld.method_8320(baseCorner).method_26204()))
+                && drop.savedBlocks.size() == 12;
+            boolean blocksProtected = isAirdropBlock(overworld, chestPos)
+                && isAirdropBlock(overworld, glassPos)
+                && isAirdropBlock(overworld, beaconPos)
+                && isAirdropBlock(overworld, baseCorner);
             BigInteger balBeforeDrop = getBalance(bot);
             class_1269 r1 = onUseBlock(bot, overworld, class_1268.field_5808, chestPos);
             BigInteger balAfterDrop1 = getBalance(bot);
             class_1269 r2 = onUseBlock(bot, overworld, class_1268.field_5808, chestPos); // 2nd click MUST NOT pay again!
             BigInteger balAfterDrop2 = getBalance(bot);
             boolean clearedDrop = removeAirdropBlocksAndClear(false);
-            t3AirdropFlow = blocksProtected
+            boolean beaconRestored = !"minecraft:beacon".equals(getBlockId(overworld.method_8320(beaconPos).method_26204()));
+            t3AirdropFlow = redBeaconPlaced && blocksProtected && beaconRestored
                 && drop.hologramUuid != null
                 && r1 == class_1269.field_5812
                 && balAfterDrop1.compareTo(balBeforeDrop.add(BigInteger.valueOf(config.airdropFirstLooterBonusDollars))) >= 0
@@ -2180,8 +2328,17 @@ public class ActivitiesManager {
 
             t4MarketAtomicAndRefund = ok4a && okClick1 && okClick2 && okSoldBlock && okRefund;
 
-            // --- TEST 5: Bingo 5x5 per-cell (8 Exp XL), 1-line (2 Notch Apple + 2 Master Ball), AND Full 25/25 Blackout (64 Exp XL + 12 Notch Apple)! ---
+            // --- TEST 5: Bingo 5x5 wild-spawnable pool + per-cell (+8 Exp XL + 8k CD) + 1-line (+2 Notch + 2 Master + 43k CD) + Yellow/Green color state + Full 25/25! ---
             regenerateBingoBoard(false);
+            Set<String> wildSet = new HashSet<>();
+            for (Species wsp : collectWildSpawnableBingoCandidates(true)) {
+                wildSet.add(wsp.getResourceIdentifier().toString());
+            }
+            boolean allSpawnable = !wildSet.isEmpty() && state.bingo.speciesIds.size() == 25;
+            for (String bid : state.bingo.speciesIds) {
+                if (!wildSet.contains(bid)) { allSpawnable = false; break; }
+            }
+
             bot.method_31548().method_5448();
             BigInteger balBeforeBingo = getBalance(bot);
             for (int c = 0; c < 5; c++) {
@@ -2191,13 +2348,17 @@ public class ActivitiesManager {
                 }
             }
             BigInteger balAfterRow1 = getBalance(bot);
-            boolean okRow1 = balAfterRow1.equals(balBeforeBingo.add(BigInteger.valueOf(config.bingoLineFirstBloodDollars)))
+            long expectedRow1Dollars = 5L * config.bingoCellDollars + config.bingoLineFirstBloodDollars; // 40k + 43k = 83k!
+            List<String> yellowViewerOthers = getOtherCatchersForCell(0, "other-player-uuid-check");
+            boolean okYellowGreen = yellowViewerOthers.contains("CVATestBot") && getOtherCatchersForCell(0, botId).isEmpty();
+            boolean okRow1 = allSpawnable && okYellowGreen
+                && balAfterRow1.equals(balBeforeBingo.add(BigInteger.valueOf(expectedRow1Dollars)))
                 && "CVATestBot".equals(state.bingo.lineFirstBloodBy.get(0))
                 && countItemInInv(bot, ITEM_EXP_XL) == (5 * config.bingoCellExpCandyXL)
                 && countItemInInv(bot, ITEM_NOTCH_APPLE) == config.bingoLineEnchantedGoldenApples
                 && countItemInInv(bot, ITEM_MASTER_BALL) == config.bingoLineMasterBalls;
 
-            // Complete remaining 20 cells -> verify Full 25/25 Blackout awards exact 64 Exp XL + 12 Notch Apple (+ 20*8 cell XL & 11*2 line Notch Apples & 11*2 line Master Balls)!
+            // Complete remaining 20 cells -> verify Full 25/25 Blackout awards exact items & dollars!
             bot.method_31548().method_5448();
             for (int c = 5; c < 25; c++) {
                 Species sp = resolveSpecies(state.bingo.speciesIds.get(c));
@@ -2214,11 +2375,11 @@ public class ActivitiesManager {
                 && countItemInInv(bot, ITEM_MASTER_BALL) == expectedRemainingMaster;
             t5BingoFirstBlood = okRow1 && okBlackout;
 
-            // --- TEST 6: NON-OP (permissionLevel = 0) player MUST see & execute /chotroi, /market, /ct, /shop, /nv, /bingo, /thinh! ---
+            // --- TEST 6: NON-OP (permissionLevel = 0) player MUST see & execute /menu, /hub, /chucnang, /chotroi, /market, /ct, /shop, /nv, /bingo, /thinh! ---
             net.minecraft.class_2168 nonOpSrc = bot.method_5671().method_9230(0); // explicit perm level 0!
             var dispatcher = server.method_3734().method_9235();
             boolean allCanUse = true;
-            for (String cmd : new String[]{"chotroi", "market", "ct", "cho", "shop", "nv", "bingo", "thinh"}) {
+            for (String cmd : new String[]{"menu", "hub", "chucnang", "chotroi", "market", "ct", "cho", "shop", "nv", "bingo", "thinh"}) {
                 var node = dispatcher.getRoot().getChild(cmd);
                 if (node == null || !node.canUse(nonOpSrc)) {
                     LOGGER.error("[CobbleverseActivities] Non-OP CANNOT use /{} (node={})", cmd, node);
@@ -2228,9 +2389,10 @@ public class ActivitiesManager {
             // Verify OP-only commands ARE still blocked for perm level 0
             boolean opStillBlocked = !dispatcher.getRoot().getChild("xaram").canUse(nonOpSrc)
                 && !dispatcher.getRoot().getChild("activities").canUse(nonOpSrc);
-            // Execute /chotroi directly through real Brigadier dispatcher as non-OP!
+            // Execute /menu AND /chotroi directly through real Brigadier dispatcher as non-OP!
+            int execMenu = dispatcher.execute("menu", nonOpSrc);
             int execCode = dispatcher.execute("chotroi", nonOpSrc);
-            t6NonOpMarketAccess = allCanUse && opStillBlocked && (execCode == 1);
+            t6NonOpMarketAccess = allCanUse && opStillBlocked && (execMenu == 1) && (execCode == 1);
 
             // --- TEST 7: RAM Report & Chunk Unload Cleaner ---
             List<class_5250> ramLines = ChunkRamCleaner.buildRamReport(server);
@@ -2282,21 +2444,202 @@ public class ActivitiesManager {
         return count;
     }
 
+    // ==================== CENTRAL SERVER FEATURE HUB (/menu, /hub, /chucnang) ====================
+
+    public void openHubMenu(class_3222 player) {
+        ensureQuestsUpToDate(false);
+        ensureBingoUpToDate(false);
+        ensureMarketUpToDate(false);
+
+        String pid = player.method_5667().toString();
+        BigInteger bal = getBalance(player);
+        ActivitiesState.PlayerQuestData pq = ensurePlayerQuestData(pid);
+        ActivitiesState.PlayerMailbox mail = state.playerMailboxes.get(pid);
+        boolean hasMail = (mail != null && !mail.isEmpty());
+        ActivitiesState.PlayerBingoProgress bprog = state.bingo.players.computeIfAbsent(pid, k -> new ActivitiesState.PlayerBingoProgress());
+
+        int dailyDone = 0;
+        for (int i = 0; i < state.dailyQuests.size(); i++) {
+            if (pq.dailyProgress[i] >= state.dailyQuests.get(i).goal) dailyDone++;
+        }
+        int weeklyDone = 0;
+        for (int i = 0; i < state.weeklyQuests.size(); i++) {
+            if (pq.weeklyProgress[i] >= state.weeklyQuests.get(i).goal) weeklyDone++;
+        }
+        int marketAvailable = 0;
+        for (ActivitiesState.MarketListing l : state.market.listings) {
+            if (!l.sold) marketAvailable++;
+        }
+        long marketSec = Math.max(0L, (state.market.nextRefreshAtMs - System.currentTimeMillis()) / 1000L);
+        long bingoSec = Math.max(0L, (state.bingo.expiresAtMs - System.currentTimeMillis()) / 1000L);
+
+        ServerChestMenu menu = new ServerChestMenu(uiText("★ MENU CHỨC NĂNG SERVER COBBLEVERSE ★", GOLD, BOLD));
+        menu.fillBackground(makeIcon("minecraft:gray_stained_glass_pane", 1, uiText(" ", GRAY), null, false));
+        for (int s = 0; s < 9; s++) {
+            menu.setSlot(s, makeIcon("minecraft:black_stained_glass_pane", 1, uiText(" ", GRAY), null, false), null);
+        }
+        for (int s = 45; s < 54; s++) {
+            menu.setSlot(s, makeIcon("minecraft:black_stained_glass_pane", 1, uiText(" ", GRAY), null, false), null);
+        }
+
+        // Row 0: Player overview
+        menu.setSlot(4, makeIcon(ITEM_KOBAN, 1, uiText("✦ " + player.method_5477().getString() + " — BẢNG ĐIỀU KHIỂN", GOLD, BOLD), List.of(
+            uiText("Ví hiện có: " + fmtNum(bal) + " CobbleDollars", YELLOW, BOLD),
+            hasMail
+                ? uiText("📬 Hòm Thư: ĐANG CÓ QUÀ CHƯA RÚT!", GREEN, BOLD)
+                : uiText("📬 Hòm Thư: Trống (tự cất quà khi đầy túi/quên nhận)", GRAY),
+            uiText(" ", GRAY),
+            uiText("Bấm vào từng biểu tượng bên dưới — không cần nhớ lệnh!", AQUA)
+        ), true), null);
+
+        // Row 2: 4 Core Activities
+        menu.setSlot(19, makeIcon("minecraft:writable_book", 1, uiText("📜 NHIỆM VỤ NGÀY & TUẦN", GOLD, BOLD), List.of(
+            uiText("Nhiệm vụ Ngày: " + dailyDone + "/" + state.dailyQuests.size() + " (reset " + String.format("%02d:00", config.dailyResetHour) + " sáng VN)", YELLOW),
+            uiText("Nhiệm vụ Tuần: " + weeklyDone + "/" + state.weeklyQuests.size() + " (mỗi task có Locator Chip + Master Ball)", AQUA),
+            uiText("Reset Ngày sau: " + fmtTime(secondsUntilNextDay()), GRAY),
+            uiText(" ", GRAY),
+            uiText("▶ CLICK ĐỂ MỞ BẢNG NHIỆM VỤ (/nv)", GREEN, BOLD)
+        ), dailyDone > 0 || weeklyDone > 0), (p, s, b, a) -> openQuestsMenu(p));
+
+        menu.setSlot(21, makeIcon("minecraft:filled_map", 1, uiText("🎯 BẢNG BINGO POKÉMON 5×5", AQUA, BOLD), List.of(
+            uiText("Tiến độ của bạn: " + bprog.caughtCells.size() + "/25 ô | " + bprog.claimedLines.size() + "/12 đường", GREEN),
+            uiText("Mỗi ô: +" + config.bingoCellExpCandyXL + " Kẹo XL + " + fmtNum(config.bingoCellDollars) + " CD", YELLOW),
+            uiText("1 hàng: 2 Táo Vàng Phù Phép + 2 Master Ball + CD", GOLD),
+            uiText("Màu ô: Xanh = Bạn bắt | Vàng = Người khác đã bắt", WHITE),
+            uiText("Làm mới sau: " + fmtTime(bingoSec), GRAY),
+            uiText(" ", GRAY),
+            uiText("▶ CLICK ĐỂ MỞ BẢNG BINGO (/bingo)", GREEN, BOLD)
+        ), false), (p, s, b, a) -> openBingoMenu(p));
+
+        menu.setSlot(23, makeIcon("minecraft:emerald", 1, uiText("🏪 CHỢ TRỜI POKÉMON", GREEN, BOLD), List.of(
+            uiText("Đang bày bán: " + marketAvailable + "/" + state.market.listings.size() + " Pokémon", YELLOW),
+            uiText("Làm mới sau: " + fmtTime(marketSec), AQUA),
+            uiText("Thường 8k–24k | Hiếm 22k–45k | Shiny & Huyền Thoại", GRAY),
+            uiText(" ", GRAY),
+            uiText("▶ CLICK ĐỂ VÀO CHỢ TRỜI (/chotroi)", GREEN, BOLD)
+        ), marketAvailable > 0), (p, s, b, a) -> openMarketMenu(p));
+
+        List<class_2561> dropLore = new ArrayList<>();
+        if (state.activeAirdrop != null) {
+            ActivitiesState.ActiveAirdrop d = state.activeAirdrop;
+            long sec = Math.max(0L, (d.expiresAtMs - System.currentTimeMillis()) / 1000L);
+            boolean claimed = d.claimedPlayers.contains(pid);
+            dropLore.add(uiText("🔴 ĐANG RƠI TẠI: (" + d.x + ", " + d.y + ", " + d.z + ")", RED, BOLD));
+            dropLore.add(uiText("Biome: " + d.biomeName + " | Còn: " + fmtTime(sec), YELLOW));
+            dropLore.add(uiText("Nhìn CỘT TIA ĐỎ BEACON bắn thẳng lên trời!", AQUA));
+            dropLore.add(uiText(claimed ? "✔ Bạn đã nhặt đợt này!" : "▶ CLICK ĐỂ XEM TỌA ĐỘ TRONG CHAT!", claimed ? GREEN : GOLD, BOLD));
+        } else {
+            long sec = Math.max(0L, (state.nextAirdropAtMs - System.currentTimeMillis()) / 1000L);
+            dropLore.add(uiText("Hiện chưa có Hòm Thính.", GRAY));
+            dropLore.add(uiText("Đợt kế tiếp rơi sau: " + fmtTime(sec), YELLOW));
+            dropLore.add(uiText("Mỗi 2–3h rơi 1 hòm có Cột Tia Đỏ siêu dễ thấy!", WHITE));
+        }
+        menu.setSlot(25, makeIcon("minecraft:beacon", 1, uiText("📦 HÒM THÍNH (CỘT TIA ĐỎ)", RED, BOLD), dropLore, state.activeAirdrop != null), (p, s, b, a) -> {
+            p.method_7346();
+            sendAirdropInfo(p);
+        });
+
+        // Row 3: World Boss + Mailbox + Quick Server Guide
+        menu.setSlot(29, makeIcon("minecraft:dragon_head", 1, uiText("🐉 WORLD BOSS HUYỀN THOẠI", DARK_PURPLE, BOLD), List.of(
+            uiText("Boss Huyền Thoại / Ảo Ảnh Lv.70–100 đánh hội đồng!", YELLOW),
+            uiText("Hạ xong có 10 phút bắt (tối đa 1 con/người).", WHITE),
+            uiText(" ", GRAY),
+            uiText("▶ CLICK TRÁI: Xem trạng thái & tọa độ Boss (/wb)", GREEN, BOLD),
+            uiText("▶ CLICK PHẢI: Xông vào đánh hội đồng (/wb fight)", AQUA, BOLD)
+        ), true), (p, s, btn, a) -> {
+            p.method_7346();
+            if (server != null) {
+                String cmd = (btn == 1) ? "wb fight" : "wb status";
+                server.method_3734().method_44252(p.method_5671(), cmd);
+            }
+        });
+
+        List<class_2561> mailLore = new ArrayList<>();
+        if (hasMail) {
+            mailLore.add(uiText("Quà đang chờ bạn rút về túi:", GOLD));
+            if (mail.pendingDollars > 0) mailLore.add(uiText(" + " + fmtNum(mail.pendingDollars) + " CobbleDollars", YELLOW));
+            mailLore.add(uiText(" + " + mail.totalItemStacks() + " vật phẩm đang cất an toàn", AQUA));
+            mailLore.add(uiText(" ", GRAY));
+            mailLore.add(uiText("▶ CLICK ĐỂ RÚT TOÀN BỘ QUÀ NGAY!", GREEN, BOLD));
+        } else {
+            mailLore.add(uiText("Hòm Thư đang trống.", GRAY));
+            mailLore.add(uiText("Quà nhiệm vụ quên nhận hoặc dư khi đầy túi", WHITE));
+            mailLore.add(uiText("sẽ tự động lưu an toàn tại đây!", WHITE));
+        }
+        menu.setSlot(31, makeIcon(hasMail ? "minecraft:chest_minecart" : "minecraft:chest", 1,
+            hasMail ? uiText("📬 HÒM THƯ QUÀ (CÓ QUÀ!)", GREEN, BOLD) : uiText("📬 HÒM THƯ QUÀ AN TOÀN", YELLOW),
+            mailLore, hasMail), (p, s, b, a) -> {
+            claimMailbox(p);
+            openHubMenu(p);
+        });
+
+        menu.setSlot(33, makeIcon("minecraft:compass", 1, uiText("📖 MẸO & TIỆN ÍCH SERVER", AQUA, BOLD), List.of(
+            uiText("• Đánh Boss: Bấm R hoặc /wb fight (Shift+R thả thú cưỡi)", WHITE),
+            uiText("• Táo Vàng Phù Phép: 8 Khối Vàng + 1 Táo", GOLD),
+            uiText("• Waystones: Đặt xong tự chia sẻ toàn server", AQUA),
+            uiText("• Máy Gacha: Hỗ trợ Hopper đẩy xu & hút Capsule", YELLOW),
+            uiText("• Đổi Skin: /skin set <tên_nick>", GREEN),
+            uiText("• La bàn tìm Công trình / Biome: Explorer's & Nature's", LIGHT_PURPLE)
+        ), false), null);
+
+        // Row 5: Admin Quick Controls (ONLY visible to OP level >= 2!)
+        if (player.method_5687(2)) {
+            menu.setSlot(46, makeIcon("minecraft:redstone", 1, uiText("⚙ [ADMIN] Soi RAM & Tải Server", RED, BOLD), List.of(
+                uiText("Xem Heap, Chunks, Top Entity & người chơi (/ram)", GRAY),
+                uiText("▶ CLICK ĐỂ CHẠY", YELLOW)
+            ), false), (p, s, b, a) -> {
+                p.method_7346();
+                if (server != null) server.method_3734().method_44252(p.method_5671(), "ram");
+            });
+
+            menu.setSlot(48, makeIcon("minecraft:brush", 1, uiText("🧹 [ADMIN] Xả Chunk & RAM Ngay", GOLD, BOLD), List.of(
+                uiText("Xả chunk rảnh toàn bộ 8 Dimension + GC (/xaram)", GRAY),
+                uiText("▶ CLICK ĐỂ CHẠY", YELLOW)
+            ), false), (p, s, b, a) -> {
+                p.method_7346();
+                if (server != null) server.method_3734().method_44252(p.method_5671(), "xaram");
+            });
+
+            menu.setSlot(50, makeIcon("minecraft:clock", 1, uiText("🔄 [ADMIN] Làm Mới Chợ Trời", AQUA, BOLD), List.of(
+                uiText("Sinh ngay lô 12 Pokémon mới (/activities refresh)", GRAY),
+                uiText("▶ CLICK ĐỂ CHẠY", YELLOW)
+            ), false), (p, s, b, a) -> {
+                p.method_7346();
+                if (server != null) server.method_3734().method_44252(p.method_5671(), "activities refresh");
+            });
+
+            menu.setSlot(52, makeIcon("minecraft:firework_rocket", 1, uiText("📦 [ADMIN] Thả Hòm Thính Ngay", LIGHT_PURPLE, BOLD), List.of(
+                uiText("Thả Hòm Thính cột Đỏ ngẫu nhiên (/thinh spawn)", GRAY),
+                uiText("▶ CLICK ĐỂ CHẠY", YELLOW)
+            ), false), (p, s, b, a) -> {
+                p.method_7346();
+                if (server != null) server.method_3734().method_44252(p.method_5671(), "thinh spawn");
+            });
+        }
+
+        menu.open(player);
+    }
+
     // ==================== SHARED MENU NAVIGATION BAR (ROW 6) ====================
 
     private void addNavigationBar(ServerChestMenu menu, int activeTab) {
-        menu.setSlot(46, makeIcon("minecraft:book", 1,
-            uiText((activeTab == 0 ? "▶ " : "") + "📜 NHIỆM VỤ NGÀY & TUẦN (/nv)", activeTab == 0 ? GREEN : GOLD, BOLD),
+        menu.setSlot(45, makeIcon("minecraft:nether_star", 1,
+            uiText("🏠 MENU CHÍNH (/menu)", LIGHT_PURPLE, BOLD),
+            List.of(uiText("Xem toàn bộ chức năng server!", GRAY), uiText("Click để quay lại!", WHITE)),
+            false), (p, s, b, a) -> openHubMenu(p));
+
+        menu.setSlot(47, makeIcon("minecraft:book", 1,
+            uiText((activeTab == 0 ? "▶ " : "") + "📜 NHIỆM VỤ (/nv)", activeTab == 0 ? GREEN : GOLD, BOLD),
             List.of(uiText("5 Task Ngày + 5 Task Tuần + Hòm Thư", GRAY), uiText("Click để mở!", WHITE)),
             activeTab == 0), (p, s, b, a) -> openQuestsMenu(p));
 
-        menu.setSlot(48, makeIcon("minecraft:compass", 1,
-            uiText((activeTab == 1 ? "▶ " : "") + "🎯 BẢNG BINGO 5×5 (/bingo)", activeTab == 1 ? GREEN : AQUA, BOLD),
-            List.of(uiText("Bảng chung 25 loài đua First-Blood", GRAY), uiText("Click để mở!", WHITE)),
+        menu.setSlot(49, makeIcon("minecraft:filled_map", 1,
+            uiText((activeTab == 1 ? "▶ " : "") + "🎯 BINGO 5×5 (/bingo)", activeTab == 1 ? GREEN : AQUA, BOLD),
+            List.of(uiText("Bảng chung 25 loài spawn tự nhiên", GRAY), uiText("Click để mở!", WHITE)),
             activeTab == 1), (p, s, b, a) -> openBingoMenu(p));
 
-        menu.setSlot(50, makeIcon("minecraft:emerald", 1,
-            uiText((activeTab == 2 ? "▶ " : "") + "🏪 CHỢ TRỜI POKÉMON (/chotroi)", activeTab == 2 ? GREEN : YELLOW, BOLD),
+        menu.setSlot(51, makeIcon("minecraft:emerald", 1,
+            uiText((activeTab == 2 ? "▶ " : "") + "🏪 CHỢ TRỜI (/chotroi)", activeTab == 2 ? GREEN : YELLOW, BOLD),
             List.of(uiText("12 Pokémon reset mỗi 1 tiếng", GRAY), uiText("Click để mở!", WHITE)),
             activeTab == 2), (p, s, b, a) -> openMarketMenu(p));
 
@@ -2304,7 +2647,7 @@ public class ActivitiesManager {
         if (state.activeAirdrop != null) {
             ActivitiesState.ActiveAirdrop d = state.activeAirdrop;
             long sec = Math.max(0L, (d.expiresAtMs - System.currentTimeMillis()) / 1000L);
-            dropLore.add(uiText("ĐANG RƠI TẠI: (" + d.x + ", " + d.y + ", " + d.z + ")", AQUA, BOLD));
+            dropLore.add(uiText("🔴 ĐANG RƠI TẠI: (" + d.x + ", " + d.y + ", " + d.z + ")", RED, BOLD));
             dropLore.add(uiText("Biome: " + d.biomeName + " | Còn: " + fmtTime(sec), YELLOW));
             dropLore.add(uiText("Click để in tọa độ ra chat!", GREEN));
         } else {
@@ -2312,8 +2655,8 @@ public class ActivitiesManager {
             dropLore.add(uiText("Chưa có Hòm Thính đang rơi.", GRAY));
             dropLore.add(uiText("Đợt tiếp theo sau: " + fmtTime(sec), YELLOW));
         }
-        menu.setSlot(52, makeIcon("minecraft:ender_chest", 1,
-            uiText("📦 HÒM THÍNH (/thinh)", GOLD, BOLD),
+        menu.setSlot(53, makeIcon("minecraft:beacon", 1,
+            uiText("📦 HÒM THÍNH (/thinh)", RED, BOLD),
             dropLore, state.activeAirdrop != null), (p, s, b, a) -> {
             p.method_7346();
             sendAirdropInfo(p);
@@ -2325,10 +2668,10 @@ public class ActivitiesManager {
             ActivitiesState.ActiveAirdrop d = state.activeAirdrop;
             long sec = Math.max(0L, (d.expiresAtMs - System.currentTimeMillis()) / 1000L);
             boolean claimed = d.claimedPlayers.contains(player.method_5667().toString());
-            player.method_43496(txt("📦 [HÒM THÍNH ĐANG RƠI] ", GOLD, BOLD)
+            player.method_43496(txt("📦 [HÒM THÍNH ĐANG RƠI] ", RED, BOLD)
                 .method_10852(txt("(" + d.x + ", " + d.y + ", " + d.z + ")", AQUA, BOLD))
                 .method_10852(txt(" [" + d.biomeName + "] | Còn: " + fmtTime(sec)
-                    + " | " + (claimed ? "Bạn ĐÃ nhặt" : "CHƯA nhặt — nhìn cột sáng 40 block chạy tới bấm chuột phải!"), claimed ? GREEN : YELLOW)));
+                    + " | " + (claimed ? "Bạn ĐÃ nhặt" : "CHƯA nhặt — nhìn CỘT TIA ĐỎ BEACON chạy tới bấm chuột phải!"), claimed ? GREEN : YELLOW)));
         } else {
             long sec = Math.max(0L, (state.nextAirdropAtMs - System.currentTimeMillis()) / 1000L);
             player.method_43496(txt("📦 [HÒM THÍNH] ", GOLD, BOLD)

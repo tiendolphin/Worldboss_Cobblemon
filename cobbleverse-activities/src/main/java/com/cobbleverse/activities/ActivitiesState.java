@@ -89,6 +89,7 @@ public class ActivitiesState {
         public List<String> speciesNames = new ArrayList<>();
         public Map<Integer, String> lineFirstBloodBy = new LinkedHashMap<>();
         public String blackoutFirstBy = null;
+        public Map<String, String> playerNames = new LinkedHashMap<>();
         public Map<String, PlayerBingoProgress> players = new LinkedHashMap<>();
     }
 
@@ -127,6 +128,21 @@ public class ActivitiesState {
         public List<MarketListing> listings = new ArrayList<>();
     }
 
+    public static class SavedBlock {
+        public int x;
+        public int y;
+        public int z;
+        public String blockId;
+
+        public SavedBlock() {}
+        public SavedBlock(int x, int y, int z, String blockId) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.blockId = blockId;
+        }
+    }
+
     public static class ActiveAirdrop {
         public String dropId;
         public int x;
@@ -136,6 +152,7 @@ public class ActivitiesState {
         public String hologramUuid;
         public String originalChestBlockId = "minecraft:air";
         public String originalBaseBlockId = "minecraft:grass_block";
+        public List<SavedBlock> savedBlocks = new ArrayList<>();
         public long spawnedAtMs;
         public long expiresAtMs;
         public String firstLooterName = null;
@@ -186,6 +203,7 @@ public class ActivitiesState {
         if (bingo.speciesIds == null) bingo.speciesIds = new ArrayList<>();
         if (bingo.speciesNames == null) bingo.speciesNames = new ArrayList<>();
         if (bingo.lineFirstBloodBy == null) bingo.lineFirstBloodBy = new LinkedHashMap<>();
+        if (bingo.playerNames == null) bingo.playerNames = new LinkedHashMap<>();
         if (bingo.players == null) bingo.players = new LinkedHashMap<>();
         for (PlayerBingoProgress p : bingo.players.values()) {
             if (p.caughtCells == null) p.caughtCells = new LinkedHashSet<>();
@@ -193,8 +211,9 @@ public class ActivitiesState {
         }
         if (market == null) market = new MarketData();
         if (market.listings == null) market.listings = new ArrayList<>();
-        if (activeAirdrop != null && activeAirdrop.claimedPlayers == null) {
-            activeAirdrop.claimedPlayers = new LinkedHashSet<>();
+        if (activeAirdrop != null) {
+            if (activeAirdrop.claimedPlayers == null) activeAirdrop.claimedPlayers = new LinkedHashSet<>();
+            if (activeAirdrop.savedBlocks == null) activeAirdrop.savedBlocks = new ArrayList<>();
         }
     }
 

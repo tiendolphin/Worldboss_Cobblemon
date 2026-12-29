@@ -26,21 +26,25 @@ Mod **World Raid Boss Huyền Thoại & Ảo Ảnh** đánh hội đồng toàn 
 
 ---
 
-## 2. `cobbleverse-activities` (`v1.2.4`)
+## 2. `cobbleverse-activities` (`v1.3.0`)
 
 Mod **Hoạt động Server & Tối ưu RAM** với giao diện Chest GUI chống lấy trộm đồ và hiển thị mô hình Pokémon 3D thật:
 
-- **Nhiệm Vụ Ngày & Tuần (`/nv`, `/quest`, `/menu`):**
+- **Menu Trung Tâm (`/menu`, `/hub`, `/chucnang`):**
+  - 100% lệnh thuần người chơi mở bảng tổng hợp toàn bộ tính năng server (`/nv`, `/bingo`, `/chotroi`, `/thinh`, `/wb status`/`/wb fight`, Hòm Thư Quà, hướng dẫn nhanh + hàng công cụ quản trị ẩn riêng cho OP), gắn thêm nút `🏠 MENU CHÍNH` ở thanh đáy mọi giao diện.
+- **Nhiệm Vụ Ngày & Tuần (`/nv`, `/quest`):**
   - 5 Task Ngày + 5 Task Tuần (Bắt / Đánh bại / Ấp trứng / Tiến hóa), **reset lúc `04:00` sáng giờ Việt Nam (`Asia/Ho_Chi_Minh`)**.
   - Thưởng `CobbleDollars`, `Koban Coin`, `Locator Chip`, `Master Ball`, `Bottle Cap`, `Ability Patch`.
   - **Hòm Thư Quà An Toàn:** Tự động gom quà hoàn thành nhưng quên nhận trước giờ reset & tự cất đồ dư khi túi đầy `36/36` ô.
 - **Bảng Bingo Pokémon 5×5 (`/bingo`):**
-  - Bảng chung 25 loài (reset mỗi 3 ngày): mỗi ô bắt trúng thưởng ngay **`8× Exp Candy XL`**, mỗi hàng **`2× Táo Vàng Phù Phép + 2× Master Ball`** (+ thưởng CobbleDollars), Full vòng 25/25 thưởng **`64× Exp Candy XL + 12× Táo Vàng Phù Phép + 200,000 CD`**.
+  - **100% loài có thể spawn tự nhiên ngoài tự nhiên** (lọc trực tiếp từ `CobblemonSpawnPools.WORLD_SPAWN_POOL`, loại sạch loài không spawn / huyền thoại / hóa thạch / quá hiếm).
+  - **Tô màu trực quan:** Ô mình đã bắt = nền **Xanh lá**, ô người khác trên server đã bắt (mình chưa bắt) = nền **Vàng** (hiện tên người đã bắt và vẫn bắt được để chuyển Xanh), ô chưa ai bắt = mô hình Pokémon 3D.
+  - **Phần thưởng mới:** mỗi ô bắt trúng thưởng ngay **`8× Exp Candy XL + 8,000 CD`**, mỗi hàng **`2× Táo Vàng Phù Phép + 2× Master Ball + 43,000 CD`** *(First-Blood)* / **`+ 23,000 CD`** *(người nối sau)*, Full vòng 25/25 thưởng **`64× Exp Candy XL + 12× Táo Vàng Phù Phép + 200,000 CD`**.
 - **Chợ Trời Pokémon (`/chotroi`, `/market`, `/ct`, `/cho`, `/shop`):**
   - 100% lệnh thuần người chơi không cần OP, 12 slot reset mỗi 1 giờ, xác nhận 2 bước & giao dịch nguyên tử (tự hoàn 100% tiền nếu đầy Party + PC).
   - Giá Thường `8k–24k` CD, Hiếm `22k–45k` CD, Shiny `1.2M–2.5M` CD, Huyền Thoại `3.5M–6.0M` CD.
 - **Hòm Thính (`/thinh`, `/airdrop`):**
-  - Rơi mỗi 2–3 giờ quanh người chơi online (Rương Ender trên Khối Vàng + biển chữ nổi Hologram + cột sáng `END_ROD` cao 40 block + Boss Bar 20 phút), tự thu hồi & xả chunk sau khi tất cả người chơi online đã nhặt.
+  - Rơi mỗi 2–3 giờ quanh người chơi online (Rương Ender trên **cột tia Beacon Đỏ cao chọc trời `Y=320`** xuyên thẳng tâm rương + cột bụi đỏ + biển chữ nổi Hologram + Boss Bar 20 phút), tự thu hồi hoàn trả nguyên vẹn 12 block gốc & xả chunk sau khi tất cả người chơi online đã nhặt.
 - **Soi & Xả RAM (`/ram`, `/xaram`, `/clearram`):**
   - Báo cáo Heap/Off-Heap, số chunk từng Dimension, Top Entity, tải theo từng người chơi và xả chunk không dùng trên toàn bộ Dimension.
 
@@ -55,8 +59,9 @@ Mod **Hoạt động Server & Tối ưu RAM** với giao diện Chest GUI chốn
 
 ```text
 ├── legendary-world-boss/src/       # Mã nguồn Java + Mixin + fabric.mod.json (v2.2.9)
-├── cobbleverse-activities/src/     # Mã nguồn Java + fabric.mod.json (v1.2.4)
+├── cobbleverse-activities/src/     # Mã nguồn Java + fabric.mod.json (v1.3.0)
 ├── configs/                        # File config JSON mặc định cho server
+├── datapacks/                      # Datapack Gacha (Master 10%, Cherish 0.8%, bật Hopper)
 ├── releases/                       # 2 file .jar đã biên dịch sẵn (chỉ cần copy vào server/mods/)
 └── docs/BUG_REGRESSION_CHECKLIST.md
 ```
