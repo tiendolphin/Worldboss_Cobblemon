@@ -1,6 +1,6 @@
 {
   "enabled": true,
-  "configVersion": 3,
+  "configVersion": 4,
   "resetTimeZone": "Asia/Ho_Chi_Minh",
   "dailyResetHour": 4,
   "dailyQuestCount": 15,
@@ -21,8 +21,16 @@
   "dailyTaskUltraBalls": 4,
   "dailyAllBonusDollars": 25000,
   "dailyAllBonusKobanCoins": 15,
-  "dailyAllBonusLocatorChips": 1,
-  "dailyAllBonusMasterBalls": 1,
+  "dailyMilestoneLocatorChips": [
+    0,
+    1,
+    1
+  ],
+  "dailyMilestoneMasterBalls": [
+    0,
+    1,
+    1
+  ],
   "dailyAllBonusBottleCaps": 1,
   "dailyAllBonusRareCandies": 3,
   "weeklyTaskDollars": 25000,

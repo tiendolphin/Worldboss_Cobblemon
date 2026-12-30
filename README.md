@@ -26,7 +26,7 @@ Mod **World Raid Boss Huyền Thoại & Ảo Ảnh** đánh hội đồng toàn 
 
 ---
 
-## 2. `cobbleverse-activities` (`v1.5.0`)
+## 2. `cobbleverse-activities` (`v1.5.1`)
 
 Mod **Hoạt động Server & Tối ưu RAM** với giao diện Chest GUI chống lấy trộm đồ và hiển thị mô hình Pokémon 3D thật:
 
@@ -35,7 +35,7 @@ Mod **Hoạt động Server & Tối ưu RAM** với giao diện Chest GUI chốn
 - **Nhiệm Vụ Ngày & Tuần (`/nv`, `/nv tuan`, `/quest`):**
   - Kho **50 Nhiệm Vụ Ngày** & **75 Nhiệm Vụ Tuần** trải đều **7 phong cách chơi** (đã bỏ nhiệm vụ quái Vanilla & Pokédex: Thám hiểm/Biome/Di chuyển/Song Hệ/Khổng Lồ, Săn bắt đa dạng, Chiến đấu Pokémon/Trainer/Mega/Tera/Z-Move, Huấn luyện EV/Hyper Training/Hóa thạch/Lai giống, Câu cá/Apricorn/Berry/Chăm sóc, Khai thác quặng/Dân làng, và Sự kiện server Gacha/Thính/Bingo/Chợ Trời/World Boss).
   - Mỗi ngày mở **15 Task Ngày** & mỗi tuần mở **15 Task Tuần** (giao diện chia 2 tab + nút `✨ Nhận Nhanh Tất Cả`), **reset lúc `04:00` sáng giờ Việt Nam (`Asia/Ho_Chi_Minh`)**.
-  - **3 Mốc Thưởng `5 / 10 / 15` nhân đôi quà mỗi bậc (`×1 → ×2 → ×4`)** cho cả Ngày lẫn Tuần (mốc 5 → mốc 10 gấp đôi → mốc 15 gấp 4 lần gốc!), mỗi task tuần đều tặng thêm `1 Locator Chip + 1 Master Ball`.
+  - **3 Mốc Thưởng `5 / 10 / 15` nhân đôi quà mỗi bậc (`×1 → ×2 → ×4`)** cho cả Ngày lẫn Tuần (riêng **Mốc Ngày** cân bằng lại: **Mốc 5 bỏ Locator Chip & Master Ball**, **Mốc 10 = `1` mỗi loại**, **Mốc 15 = `1` mỗi loại**; mỗi task tuần vẫn tặng thêm `1 Locator Chip + 1 Master Ball`).
   - **Hòm Thư Quà An Toàn:** Tự động gom sạch toàn bộ task & mốc `5/10/15` hoàn thành nhưng quên nhận trước giờ reset & tự cất đồ dư khi túi đầy `36/36` ô.
 - **Bảng Bingo Pokémon 5×5 (`/bingo`):**
   - **100% loài có thể spawn tự nhiên ngoài tự nhiên** (lọc trực tiếp từ `CobblemonSpawnPools.WORLD_SPAWN_POOL`, loại sạch loài không spawn / huyền thoại / hóa thạch / quá hiếm).
@@ -63,7 +63,7 @@ Mod **Hoạt động Server & Tối ưu RAM** với giao diện Chest GUI chốn
 
 ```text
 ├── legendary-world-boss/src/       # Mã nguồn Java + Mixin + fabric.mod.json (v2.2.9)
-├── cobbleverse-activities/src/     # Mã nguồn Java + Mixin + fabric.mod.json (v1.5.0)
+├── cobbleverse-activities/src/     # Mã nguồn Java + Mixin + fabric.mod.json (v1.5.1)
 ├── configs/                        # File config JSON mặc định cho server
 ├── datapacks/                      # Datapack Gacha (Master 10%, Cherish 0.8%, bật Hopper)
 ├── releases/                       # 2 file .jar đã biên dịch sẵn (chỉ cần copy vào server/mods/)

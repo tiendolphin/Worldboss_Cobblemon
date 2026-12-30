@@ -234,7 +234,7 @@ public class ActivitiesManager {
         }
 
         state.save(statePath);
-        LOGGER.info("[CobbleverseActivities] Ready (v1.5.0)! Daily={}/{}, Weekly={}/{}, Milestones=5/10/15(x1/x2/x4), Reset={} ({}), Bingo={}, MarketSlots={}, ColoredAnvil+/doiten=ON, NextAirdrop={}m",
+        LOGGER.info("[CobbleverseActivities] Ready (v1.5.1)! Daily={}/{}, Weekly={}/{}, Milestones=5/10/15(x1/x2/x4, DailyChipMaster=0/1/1), Reset={} ({}), Bingo={}, MarketSlots={}, ColoredAnvil+/doiten=ON, NextAirdrop={}m",
             state.dailyQuests.size(), QuestCatalog.DAILY_POOL.size(),
             state.weeklyQuests.size(), QuestCatalog.WEEKLY_POOL.size(),
             String.format("%02d:00", config.dailyResetHour), config.resetTimeZone,
@@ -406,10 +406,12 @@ public class ActivitiesManager {
             int mult = config.questMilestoneMultipliers[tier];
             if (doneCount >= threshold && !pq.dailyMilestonesClaimed[tier]) {
                 if (mail == null) mail = getMailbox(pid);
+                int chips = dailyMilestoneChips(tier);
+                int masters = dailyMilestoneMasters(tier);
                 mail.pendingDollars += config.dailyAllBonusDollars * mult;
                 mail.addItem(ITEM_KOBAN, config.dailyAllBonusKobanCoins * mult);
-                mail.addItem(ITEM_LOCATOR_CHIP, config.dailyAllBonusLocatorChips * mult);
-                mail.addItem(ITEM_MASTER_BALL, config.dailyAllBonusMasterBalls * mult);
+                if (chips > 0) mail.addItem(ITEM_LOCATOR_CHIP, chips);
+                if (masters > 0) mail.addItem(ITEM_MASTER_BALL, masters);
                 mail.addItem(ITEM_BOTTLE_CAP, config.dailyAllBonusBottleCaps * mult);
                 mail.addItem(ITEM_RARE_CANDY, config.dailyAllBonusRareCandies * mult);
                 pq.dailyMilestonesClaimed[tier] = true;
@@ -1555,10 +1557,12 @@ public class ActivitiesManager {
                 mLore.add(uiText(" + " + (config.weeklyAllBonusLocatorChips * mult) + " Locator Chip & " + (config.weeklyAllBonusMasterBalls * mult) + " Master Ball", DARK_PURPLE, BOLD));
                 mLore.add(uiText(" + " + (config.weeklyAllBonusGoldBottleCaps * mult) + " Gold Bottle Cap & " + (config.weeklyAllBonusAbilityPatches * mult) + " Ability Patch", GOLD, BOLD));
             } else {
+                int chips = dailyMilestoneChips(tier);
+                int masters = dailyMilestoneMasters(tier);
                 mLore.add(uiText(" + " + fmtNum(config.dailyAllBonusDollars * mult) + " CobbleDollars", YELLOW));
                 mLore.add(uiText(" + " + (config.dailyAllBonusKobanCoins * mult) + " Koban Coin", AQUA));
-                mLore.add(uiText(" + " + (config.dailyAllBonusLocatorChips * mult) + " Locator Chip", LIGHT_PURPLE, BOLD));
-                mLore.add(uiText(" + " + (config.dailyAllBonusMasterBalls * mult) + " Master Ball", DARK_PURPLE, BOLD));
+                if (chips > 0) mLore.add(uiText(" + " + chips + " Locator Chip", LIGHT_PURPLE, BOLD));
+                if (masters > 0) mLore.add(uiText(" + " + masters + " Master Ball", DARK_PURPLE, BOLD));
                 mLore.add(uiText(" + " + (config.dailyAllBonusBottleCaps * mult) + " Bottle Cap & " + (config.dailyAllBonusRareCandies * mult) + " Rare Candy", WHITE));
             }
             mLore.add(uiText(" ", GRAY));
@@ -1644,6 +1648,16 @@ public class ActivitiesManager {
         return true;
     }
 
+    private int dailyMilestoneChips(int tier) {
+        if (tier < 0 || tier >= 3 || config.dailyMilestoneLocatorChips == null) return 0;
+        return Math.max(0, config.dailyMilestoneLocatorChips[tier]);
+    }
+
+    private int dailyMilestoneMasters(int tier) {
+        if (tier < 0 || tier >= 3 || config.dailyMilestoneMasterBalls == null) return 0;
+        return Math.max(0, config.dailyMilestoneMasterBalls[tier]);
+    }
+
     public boolean claimDailyMilestone(class_3222 player, int tier) {
         if (tier < 0 || tier >= 3) return false;
         ActivitiesState.PlayerQuestData pq = ensurePlayerQuestData(player.method_5667().toString());
@@ -1657,25 +1671,31 @@ public class ActivitiesManager {
         pq.dailyMilestonesClaimed[tier] = true;
         long dollars = config.dailyAllBonusDollars * mult;
         int koban = config.dailyAllBonusKobanCoins * mult;
-        int chips = config.dailyAllBonusLocatorChips * mult;
-        int masters = config.dailyAllBonusMasterBalls * mult;
+        int chips = dailyMilestoneChips(tier);
+        int masters = dailyMilestoneMasters(tier);
         int caps = config.dailyAllBonusBottleCaps * mult;
         int candies = config.dailyAllBonusRareCandies * mult;
 
         addBalance(player, dollars);
         Map<String, Integer> items = new LinkedHashMap<>();
         items.put(ITEM_KOBAN, koban);
-        items.put(ITEM_LOCATOR_CHIP, chips);
-        items.put(ITEM_MASTER_BALL, masters);
+        if (chips > 0) items.put(ITEM_LOCATOR_CHIP, chips);
+        if (masters > 0) items.put(ITEM_MASTER_BALL, masters);
         items.put(ITEM_BOTTLE_CAP, caps);
         items.put(ITEM_RARE_CANDY, candies);
         giveItemsSafeToInventoryOrMailbox(player, items);
         state.save(statePath);
 
+        StringBuilder rewardStr = new StringBuilder();
+        if (chips > 0) rewardStr.append(chips).append(" Locator Chip + ");
+        if (masters > 0) rewardStr.append(masters).append(" Master Ball + ");
+        rewardStr.append(koban).append(" Koban + ").append(caps).append(" Bottle Cap + ")
+            .append(candies).append(" Rare Candy + ").append(fmtNum(dollars)).append(" CD!");
+
         broadcast(txt("☀ [MỐC " + threshold + "/15 NGÀY ×" + mult + "] ", GOLD, BOLD)
             .method_10852(txt(player.method_5477().getString(), AQUA, BOLD))
             .method_10852(txt(" đã chinh phục mốc " + threshold + " Nhiệm Vụ Ngày và hốt ", YELLOW))
-            .method_10852(txt(chips + " Locator Chip + " + masters + " Master Ball + " + koban + " Koban + " + fmtNum(dollars) + " CD!", GREEN, BOLD)));
+            .method_10852(txt(rewardStr.toString(), GREEN, BOLD)));
         player.method_17356(class_3417.field_15195, class_3419.field_15248, 1.0f, 1.0f);
         return true;
     }
@@ -2943,11 +2963,11 @@ public class ActivitiesManager {
                 && "2026-12-29".equals(dayKeyAt(atCutoff))
                 && secNext > 0 && secNext <= 86400;
             ActivitiesState.PlayerMailbox m1 = state.playerMailboxes.get(botId);
-            // Total milestone multiplier = 1 + 2 + 4 = 7x!
+            // Total milestone multiplier = 1 + 2 + 4 = 7x! Daily Chip/Master per tier = 0 / 1 / 1 (total 2 each)
             int totalMult = config.questMilestoneMultipliers[0] + config.questMilestoneMultipliers[1] + config.questMilestoneMultipliers[2];
             long expectedDailyTotalDollars = config.dailyTaskDollars * 15L + config.dailyAllBonusDollars * totalMult; // 75k + 175k = 250k
-            int expectedChips = config.dailyAllBonusLocatorChips * totalMult; // 7
-            int expectedMasters = config.dailyAllBonusMasterBalls * totalMult; // 7
+            int expectedChips = dailyMilestoneChips(0) + dailyMilestoneChips(1) + dailyMilestoneChips(2); // 0 + 1 + 1 = 2
+            int expectedMasters = dailyMilestoneMasters(0) + dailyMilestoneMasters(1) + dailyMilestoneMasters(2); // 0 + 1 + 1 = 2
             int expectedKobans = config.dailyTaskKobanCoins * 15 + config.dailyAllBonusKobanCoins * totalMult; // 75 + 105 = 180
             t1UnclaimedReset = okCutoff
                 && (m1 != null)
@@ -3191,6 +3211,18 @@ public class ActivitiesManager {
                 && b3.subtract(b2).longValue() == config.weeklyAllBonusDollars * 4L
                 && countItemInInv(bot, ITEM_MASTER_BALL) == config.weeklyAllBonusMasterBalls * 7
                 && countItemInInv(bot, ITEM_LOCATOR_CHIP) == config.weeklyAllBonusLocatorChips * 7;
+
+            // Verify exact per-tier Daily Milestones: Mốc 5 = 0 Chip & 0 Master, Mốc 10 = 1 Chip & 1 Master, Mốc 15 = 1 Chip & 1 Master!
+            bot.method_31548().method_5448();
+            Arrays.fill(pqM.dailyMilestonesClaimed, false);
+            for (int i = 0; i < 15; i++) pqM.dailyProgress[i] = state.dailyQuests.get(i).goal;
+            boolean dm0 = claimDailyMilestone(bot, 0);
+            boolean okDm5 = dm0 && countItemInInv(bot, ITEM_LOCATOR_CHIP) == 0 && countItemInInv(bot, ITEM_MASTER_BALL) == 0;
+            boolean dm1 = claimDailyMilestone(bot, 1);
+            boolean okDm10 = dm1 && countItemInInv(bot, ITEM_LOCATOR_CHIP) == 1 && countItemInInv(bot, ITEM_MASTER_BALL) == 1;
+            boolean dm2 = claimDailyMilestone(bot, 2);
+            boolean okDm15 = dm2 && countItemInInv(bot, ITEM_LOCATOR_CHIP) == 2 && countItemInInv(bot, ITEM_MASTER_BALL) == 2;
+            okDouble = okDouble && okDm5 && okDm10 && okDm15;
 
             int execNvDaily = dispatcher.execute("nv", nonOpSrc);
             int execNvWeekly = dispatcher.execute("nv tuan", nonOpSrc);

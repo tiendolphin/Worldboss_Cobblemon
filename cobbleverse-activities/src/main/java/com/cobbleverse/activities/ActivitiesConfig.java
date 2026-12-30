@@ -16,7 +16,7 @@ public class ActivitiesConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
     public boolean enabled = true;
-    public int configVersion = 3;
+    public int configVersion = 4;
 
     // ==================== 1. DAILY & WEEKLY QUESTS (50 DAILY / 75 WEEKLY POOL) ====================
     public String resetTimeZone = "Asia/Ho_Chi_Minh";
@@ -35,10 +35,11 @@ public class ActivitiesConfig {
     public int dailyTaskUltraBalls = 4;
 
     // Base Milestone Reward for Daily Mốc 5 (x1); Mốc 10 = x2; Mốc 15 = x4!
+    // Locator Chip & Master Ball per Daily Milestone tier: Mốc 5 = 0, Mốc 10 = 1, Mốc 15 = 1
     public long dailyAllBonusDollars = 25_000L;
     public int dailyAllBonusKobanCoins = 15;
-    public int dailyAllBonusLocatorChips = 1;
-    public int dailyAllBonusMasterBalls = 1;
+    public int[] dailyMilestoneLocatorChips = new int[]{0, 1, 1};
+    public int[] dailyMilestoneMasterBalls = new int[]{0, 1, 1};
     public int dailyAllBonusBottleCaps = 1;
     public int dailyAllBonusRareCandies = 3;
 
@@ -153,6 +154,11 @@ public class ActivitiesConfig {
             if (marketSlotCount == 12) marketSlotCount = 30;
             configVersion = 3;
         }
+        if (configVersion < 4) {
+            dailyMilestoneLocatorChips = new int[]{0, 1, 1};
+            dailyMilestoneMasterBalls = new int[]{0, 1, 1};
+            configVersion = 4;
+        }
         if (dailyResetHour < 0) dailyResetHour = 0;
         if (dailyResetHour > 23) dailyResetHour = 23;
         if (dailyQuestCount < 1) dailyQuestCount = 1;
@@ -164,6 +170,12 @@ public class ActivitiesConfig {
         }
         if (questMilestoneMultipliers == null || questMilestoneMultipliers.length != 3) {
             questMilestoneMultipliers = new int[]{1, 2, 4};
+        }
+        if (dailyMilestoneLocatorChips == null || dailyMilestoneLocatorChips.length != 3) {
+            dailyMilestoneLocatorChips = new int[]{0, 1, 1};
+        }
+        if (dailyMilestoneMasterBalls == null || dailyMilestoneMasterBalls.length != 3) {
+            dailyMilestoneMasterBalls = new int[]{0, 1, 1};
         }
 
         if (bingoResetDays < 1) bingoResetDays = 1;
