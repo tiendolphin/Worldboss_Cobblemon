@@ -26,7 +26,7 @@ Mod **World Raid Boss Huyền Thoại & Ảo Ảnh** đánh hội đồng toàn 
 
 ---
 
-## 2. `cobbleverse-activities` (`v1.5.1`)
+## 2. `cobbleverse-activities` (`v1.5.2`)
 
 Mod **Hoạt động Server & Tối ưu RAM** với giao diện Chest GUI chống lấy trộm đồ và hiển thị mô hình Pokémon 3D thật:
 
@@ -49,6 +49,8 @@ Mod **Hoạt động Server & Tối ưu RAM** với giao diện Chest GUI chốn
 - **Đổi Tên Vật Phẩm Có Màu (`AnvilColorMixin` & `/doiten`, `/rename`):**
   - **Trong Đe Vanilla (Anvil):** Gõ trực tiếp mã màu `&0–&f`, định dạng `&l`/`&o`/`&n`/`&m`/`&k`/`&r`, màu Hex 16 triệu màu `&#RRGGBB` hoặc chuyển sắc `<#FF0000:#00FFFF>Tên` (tự động bỏ in nghiêng mặc định, giữ nguyên chi phí XP gốc, 0 cần cài mod phía Client).
   - **Lệnh nhanh 100% công khai (`/doiten <tên>`, `/rename <tên>`, `/doiten reset`):** Đổi tên món đồ đang cầm trên tay chính hỗ trợ đầy đủ `&`, `&#RRGGBB` và gradient nhiều mốc `<#RRGGBB:#RRGGBB:#RRGGBB>Chữ</g>`.
+- **Vá lỗi Crash Máy Hóa Thạch Cobblemon `1.8.4` (`FossilNbtCrashFixMixin`):**
+  - Chặn tuyệt đối chèn `ItemStack` rỗng/`air` vào `FossilMultiblockStructure` và tự động lọc sạch `fossilInventory` + bọc an toàn `tankConnectorDirection` trước khi `writeToNbt` chạy — triệt tiêu hoàn toàn lỗi sập server `IllegalStateException: Value must be within range [1;99]: 0; Item must not be minecraft:air`.
 - **Soi & Xả RAM (`/ram`, `/xaram`, `/clearram`):**
   - Báo cáo Heap/Off-Heap, số chunk từng Dimension, Top Entity, tải theo từng người chơi và xả chunk không dùng trên toàn bộ Dimension.
 
@@ -63,7 +65,7 @@ Mod **Hoạt động Server & Tối ưu RAM** với giao diện Chest GUI chốn
 
 ```text
 ├── legendary-world-boss/src/       # Mã nguồn Java + Mixin + fabric.mod.json (v2.2.9)
-├── cobbleverse-activities/src/     # Mã nguồn Java + Mixin + fabric.mod.json (v1.5.1)
+├── cobbleverse-activities/src/     # Mã nguồn Java + Mixin + fabric.mod.json (v1.5.2)
 ├── configs/                        # File config JSON mặc định cho server
 ├── datapacks/                      # Datapack Gacha (Master 10%, Cherish 0.8%, bật Hopper)
 ├── releases/                       # 2 file .jar đã biên dịch sẵn (chỉ cần copy vào server/mods/)

@@ -234,7 +234,7 @@ public class ActivitiesManager {
         }
 
         state.save(statePath);
-        LOGGER.info("[CobbleverseActivities] Ready (v1.5.1)! Daily={}/{}, Weekly={}/{}, Milestones=5/10/15(x1/x2/x4, DailyChipMaster=0/1/1), Reset={} ({}), Bingo={}, MarketSlots={}, ColoredAnvil+/doiten=ON, NextAirdrop={}m",
+        LOGGER.info("[CobbleverseActivities] Ready (v1.5.2)! Daily={}/{}, Weekly={}/{}, Milestones=5/10/15(x1/x2/x4, DailyChipMaster=0/1/1), Reset={} ({}), Bingo={}, MarketSlots={}, ColoredAnvil+/doiten=ON, FossilNbtFix=ON, NextAirdrop={}m",
             state.dailyQuests.size(), QuestCatalog.DAILY_POOL.size(),
             state.weeklyQuests.size(), QuestCatalog.WEEKLY_POOL.size(),
             String.format("%02d:00", config.dailyResetHour), config.resetTimeZone,
@@ -2944,6 +2944,7 @@ public class ActivitiesManager {
         boolean t7RamChunkCleanup = false;
         boolean t8QuestPoolAndMilestones = false;
         boolean t9AnvilColorRename = false;
+        boolean t10FossilNbtCrashFix = false;
 
         try {
             // --- TEST 1: Finish 15/15 Daily WITHOUT claiming -> Trigger Reset -> Verify Mailbox saved 15 tasks + Mốc 5 (x1) + Mốc 10 (x2) + Mốc 15 (x4) = 7x! ---
@@ -3289,6 +3290,25 @@ public class ActivitiesManager {
 
             t9AnvilColorRename = okParser && okAnvilColored && canUseDoiten && okDoitenApply && okDoitenReset;
 
+            // --- TEST 10: Cobblemon 1.8.4 FossilMultiblockStructure empty ItemStack NBT crash fix ---
+            com.cobblemon.mod.common.block.multiblock.FossilMultiblockStructure fossilStruct =
+                new com.cobblemon.mod.common.block.multiblock.FossilMultiblockStructure(
+                    new class_2338(0, 64, 0), new class_2338(1, 64, 0), new class_2338(2, 64, 0), -1, 0.0f
+                );
+            boolean emptyInsertBlocked = !fossilStruct.insertFossil(class_1799.field_8037, overworld)
+                && fossilStruct.getFossilInventory().isEmpty();
+            // Deliberately corrupt fossilInventory with ItemStack.EMPTY + 0-count stack + 1 real stack!
+            class_1799 zeroCount = new class_1799(resolveItem("minecraft:bone", "minecraft:stick"), 1);
+            zeroCount.method_7939(0);
+            fossilStruct.getFossilInventory().add(class_1799.field_8037);
+            fossilStruct.getFossilInventory().add(zeroCount);
+            fossilStruct.getFossilInventory().add(new class_1799(resolveItem("minecraft:bone", "minecraft:stick"), 1));
+            net.minecraft.class_2487 fossilNbt = fossilStruct.writeToNbt(server.method_30611());
+            t10FossilNbtCrashFix = emptyInsertBlocked
+                && fossilNbt != null
+                && fossilStruct.getFossilInventory().size() == 1
+                && !fossilStruct.getFossilInventory().get(0).method_7960();
+
         } catch (Throwable t) {
             LOGGER.error("[CobbleverseActivities] Self-test threw exception!", t);
         } finally {
@@ -3306,11 +3326,12 @@ public class ActivitiesManager {
 
         boolean allPass = t1UnclaimedReset && t2FullInvSafeMailbox && t3AirdropFlow
             && t4MarketAtomicAndRefund && t5BingoFirstBlood && t6NonOpMarketAccess
-            && t7RamChunkCleanup && t8QuestPoolAndMilestones && t9AnvilColorRename;
+            && t7RamChunkCleanup && t8QuestPoolAndMilestones && t9AnvilColorRename && t10FossilNbtCrashFix;
         String summary = String.format(
-            "SELFTEST_RESULT T1_UNCLAIMED_RESET=%s T2_FULL_INV_MAILBOX=%s T3_AIRDROP=%s T4_MARKET_ATOMIC_REFUND=%s T5_BINGO_FIRSTBLOOD=%s T6_NONOP_CHOTROI=%s T7_RAM_CLEAN=%s T8_POOL50_75_MILESTONES=%s T9_ANVIL_COLOR_RENAME=%s ALL_PASS=%s",
+            "SELFTEST_RESULT T1_UNCLAIMED_RESET=%s T2_FULL_INV_MAILBOX=%s T3_AIRDROP=%s T4_MARKET_ATOMIC_REFUND=%s T5_BINGO_FIRSTBLOOD=%s T6_NONOP_CHOTROI=%s T7_RAM_CLEAN=%s T8_POOL50_75_MILESTONES=%s T9_ANVIL_COLOR_RENAME=%s T10_FOSSIL_NBT_FIX=%s ALL_PASS=%s",
             t1UnclaimedReset, t2FullInvSafeMailbox, t3AirdropFlow, t4MarketAtomicAndRefund,
-            t5BingoFirstBlood, t6NonOpMarketAccess, t7RamChunkCleanup, t8QuestPoolAndMilestones, t9AnvilColorRename, allPass
+            t5BingoFirstBlood, t6NonOpMarketAccess, t7RamChunkCleanup, t8QuestPoolAndMilestones,
+            t9AnvilColorRename, t10FossilNbtCrashFix, allPass
         );
         LOGGER.info("[CobbleverseActivities] {}", summary);
         return summary;
