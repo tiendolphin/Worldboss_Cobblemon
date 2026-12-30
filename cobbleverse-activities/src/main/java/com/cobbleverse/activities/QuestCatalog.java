@@ -148,8 +148,8 @@ public final class QuestCatalog {
             "Chặt 24 khúc gỗ hoặc thu hoạch 24 nông sản", 24, "minecraft:wheat"),
 
         // ==================== 7. HOẠT ĐỘNG SERVER COBBLEVERSE (4: D47-D50) ====================
-        new QuestTemplate("D47", PILLAR_SERVER, "bingo_cell", ActivitiesState.QuestAction.BINGO_CELL, "",
-            "Hoàn thành 1 ô trong bảng Bingo (/bingo)", 1, "minecraft:filled_map"),
+        new QuestTemplate("D47", PILLAR_SERVER, "shop", ActivitiesState.QuestAction.BUY_SHOP, "",
+            "Mua 1 món bất kỳ tại Cửa Hàng (/shop)", 1, "minecraft:chest"),
         new QuestTemplate("D48", PILLAR_SERVER, "airdrop", ActivitiesState.QuestAction.LOOT_AIRDROP, "",
             "Nhặt 1 Hòm Thính (/thinh)", 1, "minecraft:beacon"),
         new QuestTemplate("D49", PILLAR_SERVER, "market", ActivitiesState.QuestAction.BUY_MARKET, "",
@@ -304,10 +304,10 @@ public final class QuestCatalog {
             "Giao dịch thành công 10 lần với Dân Làng", 10, "minecraft:emerald_block"),
 
         // ==================== 7. HOẠT ĐỘNG CỘNG ĐỒNG & SỰ KIỆN SERVER (9: W67-W75) ====================
-        new QuestTemplate("W67", PILLAR_SERVER, "bingo_cell", ActivitiesState.QuestAction.BINGO_CELL, "",
-            "Hoàn thành 5 ô trong bảng Bingo (/bingo)", 5, "minecraft:filled_map"),
-        new QuestTemplate("W68", PILLAR_SERVER, "bingo_line", ActivitiesState.QuestAction.BINGO_LINE, "",
-            "Hoàn thành 1 hàng trong bảng Bingo (/bingo)", 1, "minecraft:enchanted_golden_apple"),
+        new QuestTemplate("W67", PILLAR_SERVER, "shop", ActivitiesState.QuestAction.BUY_SHOP, "",
+            "Mua vật phẩm tại Cửa Hàng (/shop) 5 lần", 5, "minecraft:chest"),
+        new QuestTemplate("W68", PILLAR_SERVER, "daily_meta", ActivitiesState.QuestAction.COMPLETE_DAILY_QUEST, "",
+            "Hoàn thành tổng cộng 30 Nhiệm Vụ Ngày trong tuần", 30, "minecraft:gold_block"),
         new QuestTemplate("W69", PILLAR_SERVER, "airdrop", ActivitiesState.QuestAction.LOOT_AIRDROP, "",
             "Nhặt 3 Hòm Thính (/thinh)", 3, "minecraft:beacon"),
         new QuestTemplate("W70", PILLAR_SERVER, "world_boss", ActivitiesState.QuestAction.FIGHT_WORLD_BOSS, "",

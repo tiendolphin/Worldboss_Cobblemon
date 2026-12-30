@@ -90,6 +90,7 @@ public class ActivitiesState {
         BINGO_LINE,
         LOOT_AIRDROP,
         BUY_MARKET,
+        BUY_SHOP,
         SPIN_GACHA,
         FIGHT_WORLD_BOSS,
         TRADE_POKEMON,

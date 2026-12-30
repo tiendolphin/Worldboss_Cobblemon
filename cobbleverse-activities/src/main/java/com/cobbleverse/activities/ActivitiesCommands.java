@@ -28,7 +28,7 @@ public final class ActivitiesCommands {
                     .executes(ctx -> {
                         class_3222 p = ctx.getSource().method_44023();
                         if (p == null) {
-                            ctx.getSource().method_9226(() -> txt("COBBLEVERSE Hub: /menu | /nv | /bingo | /chotroi | /thinh | /wb", GOLD), false);
+                            ctx.getSource().method_9226(() -> txt("COBBLEVERSE Hub: /menu | /nv | /bingo | /chotroi | /shop | /thinh | /wb | /doiten", GOLD), false);
                             return 1;
                         }
                         manager.openHubMenu(p);
@@ -108,8 +108,8 @@ public final class ActivitiesCommands {
                     }))
         );
 
-        // /chotroi, /market, /ct, /cho, /shop — 100% PURE public leaf commands (ZERO OP children!)
-        for (String alias : new String[]{"chotroi", "market", "ct", "cho", "shop"}) {
+        // /chotroi, /market, /ct, /cho — 100% PURE public leaf commands (ZERO OP children!)
+        for (String alias : new String[]{"chotroi", "market", "ct", "cho"}) {
             dispatcher.register(
                 class_2170.method_9247(alias)
                     .requires(src -> true)
@@ -126,6 +126,25 @@ public final class ActivitiesCommands {
                             return 1;
                         }
                         manager.openMarketMenu(p);
+                        return 1;
+                    })
+            );
+        }
+
+        // /shop, /cuahang — 100% PURE public Ores (Galar Particle) & Building Blocks Shop (CobbleDollars)
+        for (String alias : new String[]{"shop", "cuahang"}) {
+            dispatcher.register(
+                class_2170.method_9247(alias)
+                    .requires(src -> true)
+                    .executes(ctx -> {
+                        class_3222 p = ctx.getSource().method_44023();
+                        if (p == null) {
+                            ctx.getSource().method_9226(() -> txt("Cửa Hàng Quặng & Block: "
+                                + ServerShopCatalog.CATEGORIES.size() + " danh mục, "
+                                + ServerShopCatalog.totalItemCount() + " vật phẩm (CobbleDollars)", AQUA), false);
+                            return 1;
+                        }
+                        manager.openShopMenu(p, 0);
                         return 1;
                     })
             );

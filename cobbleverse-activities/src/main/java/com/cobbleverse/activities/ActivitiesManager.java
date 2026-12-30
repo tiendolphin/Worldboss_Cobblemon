@@ -216,6 +216,7 @@ public class ActivitiesManager {
         this.state = ActivitiesState.load(statePath);
 
         long now = System.currentTimeMillis();
+        replaceBingoQuestsInPlace();
         ensureQuestsUpToDate(false);
         ensureBingoUpToDate(false);
         ensureMarketUpToDate(false);
@@ -234,12 +235,12 @@ public class ActivitiesManager {
         }
 
         state.save(statePath);
-        LOGGER.info("[CobbleverseActivities] Ready (v1.5.2)! Daily={}/{}, Weekly={}/{}, Milestones=5/10/15(x1/x2/x4, DailyChipMaster=0/1/1), Reset={} ({}), Bingo={}, MarketSlots={}, ColoredAnvil+/doiten=ON, FossilNbtFix=ON, NextAirdrop={}m",
+        LOGGER.info("[CobbleverseActivities] Ready (v1.6.0)! Daily={}/{}, Weekly={}/{}, Milestones=5/10/15(x1/x2/x4, DailyChipMaster=0/1/1), Reset={} ({}), Bingo={}, MarketSlots={}, ShopItems={}, ColoredAnvil+/doiten=ON, FossilNbtFix=ON, NextAirdrop={}m",
             state.dailyQuests.size(), QuestCatalog.DAILY_POOL.size(),
             state.weeklyQuests.size(), QuestCatalog.WEEKLY_POOL.size(),
             String.format("%02d:00", config.dailyResetHour), config.resetTimeZone,
             state.bingo.speciesIds.size(),
-            state.market.listings.size(), Math.max(0L, (state.nextAirdropAtMs - now) / 60_000L));
+            state.market.listings.size(), ServerShopCatalog.totalItemCount(), Math.max(0L, (state.nextAirdropAtMs - now) / 60_000L));
     }
 
     public void onServerStopping() {
@@ -565,7 +566,107 @@ public class ActivitiesManager {
         return false;
     }
 
+    /**
+     * Surgically replaces ONLY Bingo quest slots (BINGO_CELL / BINGO_LINE) in-place on the active
+     * Daily/Weekly boards with a fresh non-duplicate non-Bingo task, WITHOUT resetting any other tasks
+     * or wiping ANY player's current quest progress or milestone credit!
+     */
+    private boolean replaceBingoQuestsInPlace() {
+        boolean changed = false;
+        changed |= replaceBingoSlotsInBoard(state.dailyQuests, QuestCatalog.DAILY_POOL, true);
+        changed |= replaceBingoSlotsInBoard(state.weeklyQuests, QuestCatalog.WEEKLY_POOL, false);
+        if (changed) {
+            state.save(statePath);
+        }
+        return changed;
+    }
+
+    private boolean replaceBingoSlotsInBoard(
+        List<ActivitiesState.QuestDef> board,
+        List<QuestCatalog.QuestTemplate> pool,
+        boolean isDaily
+    ) {
+        if (board == null || board.isEmpty()) return false;
+        Set<String> usedIds = new HashSet<>();
+        Set<String> usedGroups = new HashSet<>();
+        Map<String, QuestCatalog.QuestTemplate> byId = new HashMap<>();
+        for (QuestCatalog.QuestTemplate t : pool) byId.put(t.id(), t);
+
+        for (ActivitiesState.QuestDef q : board) {
+            if (q == null) continue;
+            if (q.action == ActivitiesState.QuestAction.BINGO_CELL || q.action == ActivitiesState.QuestAction.BINGO_LINE) continue;
+            if (q.id != null) {
+                usedIds.add(q.id);
+                QuestCatalog.QuestTemplate tpl = byId.get(q.id);
+                if (tpl != null) usedGroups.add(tpl.dedupGroup());
+            }
+        }
+
+        boolean replacedAny = false;
+        for (int i = 0; i < board.size(); i++) {
+            ActivitiesState.QuestDef oldQ = board.get(i);
+            if (oldQ == null) continue;
+            if (oldQ.action != ActivitiesState.QuestAction.BINGO_CELL
+                && oldQ.action != ActivitiesState.QuestAction.BINGO_LINE) {
+                continue;
+            }
+
+            QuestCatalog.QuestTemplate pick = pickReplacementTemplate(pool, usedIds, usedGroups);
+            if (pick == null) continue;
+            ActivitiesState.QuestDef newQ = pick.toQuestDef();
+            board.set(i, newQ);
+            usedIds.add(pick.id());
+            usedGroups.add(pick.dedupGroup());
+            replacedAny = true;
+
+            for (ActivitiesState.PlayerQuestData pq : state.playerQuests.values()) {
+                if (pq == null) continue;
+                int[] prog = isDaily ? pq.dailyProgress : pq.weeklyProgress;
+                boolean[] claimed = isDaily ? pq.dailyClaimed : pq.weeklyClaimed;
+                if (i >= prog.length || i >= claimed.length) continue;
+                boolean alreadyDone = claimed[i] || prog[i] >= oldQ.goal;
+                if (alreadyDone) {
+                    // Keep completed/claimed credit so 5/10/15 milestones are NEVER lost!
+                    prog[i] = newQ.goal;
+                } else {
+                    prog[i] = 0;
+                    claimed[i] = false;
+                }
+            }
+            LOGGER.info("[CobbleverseActivities] Surgically replaced {} Bingo quest at slot {} ('{}') -> '{}' (ZERO progress reset!)",
+                isDaily ? "DAILY" : "WEEKLY", i, oldQ.title, newQ.title);
+        }
+        return replacedAny;
+    }
+
+    private QuestCatalog.QuestTemplate pickReplacementTemplate(
+        List<QuestCatalog.QuestTemplate> pool,
+        Set<String> usedIds,
+        Set<String> usedGroups
+    ) {
+        // Pass 1: Prefer PILLAR_SERVER non-duplicate template so the 7-pillar balance stays intact!
+        List<QuestCatalog.QuestTemplate> preferred = new ArrayList<>();
+        List<QuestCatalog.QuestTemplate> fallbackNoDup = new ArrayList<>();
+        List<QuestCatalog.QuestTemplate> fallbackAny = new ArrayList<>();
+        for (QuestCatalog.QuestTemplate t : pool) {
+            if (t.action() == ActivitiesState.QuestAction.BINGO_CELL
+                || t.action() == ActivitiesState.QuestAction.BINGO_LINE) continue;
+            if (usedIds.contains(t.id())) continue;
+            if (!usedGroups.contains(t.dedupGroup())) {
+                if (QuestCatalog.PILLAR_SERVER.equals(t.pillar())) preferred.add(t);
+                else fallbackNoDup.add(t);
+            } else {
+                fallbackAny.add(t);
+            }
+        }
+        if (!preferred.isEmpty()) return preferred.get(rng.nextInt(preferred.size()));
+        if (!fallbackNoDup.isEmpty()) return fallbackNoDup.get(rng.nextInt(fallbackNoDup.size()));
+        if (!fallbackAny.isEmpty()) return fallbackAny.get(rng.nextInt(fallbackAny.size()));
+        return null;
+    }
+
     private void ensureQuestsUpToDate(boolean announce) {
+        replaceBingoQuestsInPlace();
         String dKey = todayKey();
         if (!dKey.equals(state.currentDailyKey) || state.dailyQuests.size() != config.dailyQuestCount || hasLegacyRemovedQuest(state.dailyQuests)) {
             regenerateDailyQuests(announce);
@@ -2945,6 +3046,7 @@ public class ActivitiesManager {
         boolean t8QuestPoolAndMilestones = false;
         boolean t9AnvilColorRename = false;
         boolean t10FossilNbtCrashFix = false;
+        boolean t11ShopAndBingoMigration = false;
 
         try {
             // --- TEST 1: Finish 15/15 Daily WITHOUT claiming -> Trigger Reset -> Verify Mailbox saved 15 tasks + Mốc 5 (x1) + Mốc 10 (x2) + Mốc 15 (x4) = 7x! ---
@@ -3142,7 +3244,7 @@ public class ActivitiesManager {
             net.minecraft.class_2168 nonOpSrc = bot.method_5671().method_9230(0); // explicit perm level 0!
             var dispatcher = server.method_3734().method_9235();
             boolean allCanUse = true;
-            for (String cmd : new String[]{"menu", "hub", "chucnang", "chotroi", "market", "ct", "cho", "shop", "nv", "bingo", "thinh"}) {
+            for (String cmd : new String[]{"menu", "hub", "chucnang", "chotroi", "market", "ct", "cho", "shop", "cuahang", "nv", "bingo", "thinh"}) {
                 var node = dispatcher.getRoot().getChild(cmd);
                 if (node == null || !node.canUse(nonOpSrc)) {
                     LOGGER.error("[CobbleverseActivities] Non-OP CANNOT use /{} (node={})", cmd, node);
@@ -3152,10 +3254,11 @@ public class ActivitiesManager {
             // Verify OP-only commands ARE still blocked for perm level 0
             boolean opStillBlocked = !dispatcher.getRoot().getChild("xaram").canUse(nonOpSrc)
                 && !dispatcher.getRoot().getChild("activities").canUse(nonOpSrc);
-            // Execute /menu AND /chotroi directly through real Brigadier dispatcher as non-OP!
+            // Execute /menu, /chotroi AND /shop directly through real Brigadier dispatcher as non-OP!
             int execMenu = dispatcher.execute("menu", nonOpSrc);
             int execCode = dispatcher.execute("chotroi", nonOpSrc);
-            t6NonOpMarketAccess = allCanUse && opStillBlocked && (execMenu == 1) && (execCode == 1);
+            int execShop = dispatcher.execute("shop", nonOpSrc);
+            t6NonOpMarketAccess = allCanUse && opStillBlocked && (execMenu == 1) && (execCode == 1) && (execShop == 1);
 
             // --- TEST 7: RAM Report & Chunk Unload Cleaner ---
             List<class_5250> ramLines = ChunkRamCleaner.buildRamReport(server);
@@ -3170,14 +3273,18 @@ public class ActivitiesManager {
                     || t.action() == ActivitiesState.QuestAction.KILL_SPECIFIC_MOB
                     || t.action() == ActivitiesState.QuestAction.KILL_SURVIVAL_BOSS
                     || t.action() == ActivitiesState.QuestAction.SCAN_POKEMON
-                    || t.action() == ActivitiesState.QuestAction.REGISTER_POKEDEX) noBlockedQuests = false;
+                    || t.action() == ActivitiesState.QuestAction.REGISTER_POKEDEX
+                    || t.action() == ActivitiesState.QuestAction.BINGO_CELL
+                    || t.action() == ActivitiesState.QuestAction.BINGO_LINE) noBlockedQuests = false;
             }
             for (QuestCatalog.QuestTemplate t : QuestCatalog.WEEKLY_POOL) {
                 if (t.action() == ActivitiesState.QuestAction.KILL_HOSTILE_MOB
                     || t.action() == ActivitiesState.QuestAction.KILL_SPECIFIC_MOB
                     || t.action() == ActivitiesState.QuestAction.KILL_SURVIVAL_BOSS
                     || t.action() == ActivitiesState.QuestAction.SCAN_POKEMON
-                    || t.action() == ActivitiesState.QuestAction.REGISTER_POKEDEX) noBlockedQuests = false;
+                    || t.action() == ActivitiesState.QuestAction.REGISTER_POKEDEX
+                    || t.action() == ActivitiesState.QuestAction.BINGO_CELL
+                    || t.action() == ActivitiesState.QuestAction.BINGO_LINE) noBlockedQuests = false;
             }
             Set<String> dailyPillars = new HashSet<>();
             Set<String> dailyIds = new HashSet<>();
@@ -3309,6 +3416,99 @@ public class ActivitiesManager {
                 && fossilStruct.getFossilInventory().size() == 1
                 && !fossilStruct.getFossilInventory().get(0).method_7960();
 
+            // --- TEST 11: 4-Tab Ores & Blocks /shop (Galar Particle ON, NO Diamond/Netherite/Debris) + Surgical ZERO-Reset Bingo Quest Migration ---
+            boolean okShopRegistry = true;
+            boolean okNoForbiddenOres = true;
+            boolean okHasGalar = false;
+            ServerShopCatalog.ShopItem galarShopItem = null;
+            for (ServerShopCatalog.ShopCategory cat : ServerShopCatalog.CATEGORIES) {
+                for (ServerShopCatalog.ShopItem si : cat.items()) {
+                    class_2960 rid = class_2960.method_12829(si.itemId());
+                    if (rid == null || !class_7923.field_41178.method_10250(rid)) {
+                        LOGGER.error("[CobbleverseActivities] Invalid Shop item ID: {}", si.itemId());
+                        okShopRegistry = false;
+                    }
+                    if (si.itemId().equals("minecraft:diamond")
+                        || si.itemId().equals("minecraft:netherite_ingot")
+                        || si.itemId().equals("minecraft:ancient_debris")
+                        || si.itemId().equals("minecraft:netherite_scrap")) {
+                        okNoForbiddenOres = false;
+                    }
+                    if (si.itemId().equals("legendarymonuments:galar_particle") && si.unitPrice() == 3_500L) {
+                        okHasGalar = true;
+                        galarShopItem = si;
+                    }
+                    if (si.itemId().equals("minecraft:emerald") && si.unitPrice() <= 400L) {
+                        okNoForbiddenOres = false; // anti-bank exploit guard
+                    }
+                }
+            }
+
+            // Live purchase verification (poor reject + x1 + x16 + x64 exact deduction + full-inv safe mailbox)
+            bot.method_31548().method_5448();
+            state.playerMailboxes.remove(botId);
+            if (bot instanceof fr.harmex.cobbledollars.common.utils.CobbleDollarsPlayer cdp) {
+                cdp.cobbleDollars$setCobbleDollars(BigInteger.valueOf(1_000L));
+            }
+            boolean okShopPoorReject = galarShopItem != null
+                && !handleShopBuy(bot, galarShopItem, 1)
+                && getBalance(bot).equals(BigInteger.valueOf(1_000L));
+            if (bot instanceof fr.harmex.cobbledollars.common.utils.CobbleDollarsPlayer cdp) {
+                cdp.cobbleDollars$setCobbleDollars(BigInteger.valueOf(500_000L));
+            }
+            boolean bought1 = galarShopItem != null && handleShopBuy(bot, galarShopItem, 1);
+            boolean bought16 = galarShopItem != null && handleShopBuy(bot, galarShopItem, 16);
+            boolean bought64 = galarShopItem != null && handleShopBuy(bot, galarShopItem, 64);
+            long expectedShopBal = 500_000L - (81L * 3_500L);
+            boolean okShopBuyExact = bought1 && bought16 && bought64
+                && getBalance(bot).equals(BigInteger.valueOf(expectedShopBal))
+                && countItemInInv(bot, "legendarymonuments:galar_particle") == 81;
+
+            // Surgical in-place Bingo quest replacement test (MUST preserve ALL other tasks & player progress!)
+            String keepDailyId0 = state.dailyQuests.get(0).id;
+            String keepWeeklyId0 = state.weeklyQuests.get(0).id;
+            String keepWeeklyId1 = state.weeklyQuests.get(1).id;
+            ActivitiesState.QuestDef fakeDailyBingo = new ActivitiesState.QuestDef();
+            fakeDailyBingo.id = "D47";
+            fakeDailyBingo.pillar = QuestCatalog.PILLAR_SERVER;
+            fakeDailyBingo.action = ActivitiesState.QuestAction.BINGO_CELL;
+            fakeDailyBingo.title = "Fake Daily Bingo";
+            fakeDailyBingo.goal = 1;
+            ActivitiesState.QuestDef fakeWeeklyBingo = new ActivitiesState.QuestDef();
+            fakeWeeklyBingo.id = "W68";
+            fakeWeeklyBingo.pillar = QuestCatalog.PILLAR_SERVER;
+            fakeWeeklyBingo.action = ActivitiesState.QuestAction.BINGO_LINE;
+            fakeWeeklyBingo.title = "Fake Weekly Bingo";
+            fakeWeeklyBingo.goal = 1;
+            state.dailyQuests.set(2, fakeDailyBingo);
+            state.weeklyQuests.set(4, fakeWeeklyBingo);
+            ActivitiesState.PlayerQuestData pqMig = ensurePlayerQuestData(botId);
+            pqMig.dailyProgress[0] = 99;
+            pqMig.dailyClaimed[0] = true;
+            pqMig.dailyProgress[2] = 0;
+            pqMig.dailyClaimed[2] = false;
+            pqMig.weeklyProgress[0] = 99;
+            pqMig.weeklyClaimed[0] = true;
+            pqMig.weeklyProgress[1] = 7;
+            pqMig.weeklyClaimed[1] = false;
+            pqMig.weeklyProgress[4] = 1; // already completed Bingo before migration -> keep credit!
+            pqMig.weeklyClaimed[4] = true;
+
+            boolean migrated = replaceBingoQuestsInPlace();
+            boolean okSurgical = migrated
+                && keepDailyId0.equals(state.dailyQuests.get(0).id)
+                && keepWeeklyId0.equals(state.weeklyQuests.get(0).id)
+                && keepWeeklyId1.equals(state.weeklyQuests.get(1).id)
+                && state.dailyQuests.get(2).action != ActivitiesState.QuestAction.BINGO_CELL
+                && state.weeklyQuests.get(4).action != ActivitiesState.QuestAction.BINGO_LINE
+                && pqMig.dailyProgress[0] == 99 && pqMig.dailyClaimed[0]
+                && pqMig.weeklyProgress[0] == 99 && pqMig.weeklyClaimed[0]
+                && pqMig.weeklyProgress[1] == 7 && !pqMig.weeklyClaimed[1]
+                && pqMig.weeklyClaimed[4] && pqMig.weeklyProgress[4] == state.weeklyQuests.get(4).goal;
+
+            t11ShopAndBingoMigration = okShopRegistry && okNoForbiddenOres && okHasGalar
+                && okShopPoorReject && okShopBuyExact && okSurgical;
+
         } catch (Throwable t) {
             LOGGER.error("[CobbleverseActivities] Self-test threw exception!", t);
         } finally {
@@ -3326,12 +3526,13 @@ public class ActivitiesManager {
 
         boolean allPass = t1UnclaimedReset && t2FullInvSafeMailbox && t3AirdropFlow
             && t4MarketAtomicAndRefund && t5BingoFirstBlood && t6NonOpMarketAccess
-            && t7RamChunkCleanup && t8QuestPoolAndMilestones && t9AnvilColorRename && t10FossilNbtCrashFix;
+            && t7RamChunkCleanup && t8QuestPoolAndMilestones && t9AnvilColorRename
+            && t10FossilNbtCrashFix && t11ShopAndBingoMigration;
         String summary = String.format(
-            "SELFTEST_RESULT T1_UNCLAIMED_RESET=%s T2_FULL_INV_MAILBOX=%s T3_AIRDROP=%s T4_MARKET_ATOMIC_REFUND=%s T5_BINGO_FIRSTBLOOD=%s T6_NONOP_CHOTROI=%s T7_RAM_CLEAN=%s T8_POOL50_75_MILESTONES=%s T9_ANVIL_COLOR_RENAME=%s T10_FOSSIL_NBT_FIX=%s ALL_PASS=%s",
+            "SELFTEST_RESULT T1_UNCLAIMED_RESET=%s T2_FULL_INV_MAILBOX=%s T3_AIRDROP=%s T4_MARKET_ATOMIC_REFUND=%s T5_BINGO_FIRSTBLOOD=%s T6_NONOP_CHOTROI=%s T7_RAM_CLEAN=%s T8_POOL50_75_MILESTONES=%s T9_ANVIL_COLOR_RENAME=%s T10_FOSSIL_NBT_FIX=%s T11_SHOP_BINGO_MIG=%s ALL_PASS=%s",
             t1UnclaimedReset, t2FullInvSafeMailbox, t3AirdropFlow, t4MarketAtomicAndRefund,
             t5BingoFirstBlood, t6NonOpMarketAccess, t7RamChunkCleanup, t8QuestPoolAndMilestones,
-            t9AnvilColorRename, t10FossilNbtCrashFix, allPass
+            t9AnvilColorRename, t10FossilNbtCrashFix, t11ShopAndBingoMigration, allPass
         );
         LOGGER.info("[CobbleverseActivities] {}", summary);
         return summary;
@@ -3354,6 +3555,134 @@ public class ActivitiesManager {
         for (Pokemon ignored : PlayerExtensionsKt.party(player)) count++;
         for (Pokemon ignored : PlayerExtensionsKt.pc(player)) count++;
         return count;
+    }
+
+    // ==================== 4-TAB SERVER ORES & BUILDING BLOCKS SHOP (/shop, /cuahang) ====================
+
+    public void openShopMenu(class_3222 player, int tabIndex) {
+        int safeTab = Math.max(0, Math.min(ServerShopCatalog.CATEGORIES.size() - 1, tabIndex));
+        ServerShopCatalog.ShopCategory cat = ServerShopCatalog.CATEGORIES.get(safeTab);
+        String pid = player.method_5667().toString();
+        BigInteger bal = getBalance(player);
+
+        ServerChestMenu menu = new ServerChestMenu(uiText(cat.title(), GOLD, BOLD));
+        menu.fillBackground(makeIcon("minecraft:gray_stained_glass_pane", 1, uiText(" ", GRAY), null, false));
+        for (int s = 0; s < 9; s++) {
+            menu.setSlot(s, makeIcon("minecraft:black_stained_glass_pane", 1, uiText(" ", GRAY), null, false), null);
+        }
+
+        // Row 0: 4 Category Tabs (slots 0..3) + Wallet Info (slot 4) + Mailbox shortcut (slot 8)
+        for (int t = 0; t < ServerShopCatalog.CATEGORIES.size(); t++) {
+            final int fTab = t;
+            ServerShopCatalog.ShopCategory c = ServerShopCatalog.CATEGORIES.get(t);
+            boolean active = (t == safeTab);
+            menu.setSlot(t, makeIcon(c.iconId(), 1,
+                uiText((active ? "▶ " : "") + c.shortLabel() + " (" + c.items().size() + ")", active ? GREEN : YELLOW, BOLD),
+                List.of(
+                    uiText("Tổng cộng " + c.items().size() + " vật phẩm trong mục này.", GRAY),
+                    active ? uiText("✔ Đang mở danh mục này", DARK_GREEN) : uiText("▶ CLICK ĐỂ CHUYỂN DANH MỤC", AQUA, BOLD)
+                ), active), (p, s, b, a) -> openShopMenu(p, fTab));
+        }
+
+        menu.setSlot(4, makeIcon(ITEM_KOBAN, 1, uiText("💰 CỬA HÀNG QUẶNG & BLOCK (/shop)", GOLD, BOLD), List.of(
+            uiText("Ví hiện có: " + fmtNum(bal) + " CobbleDollars", YELLOW, BOLD),
+            uiText(" ", GRAY),
+            uiText("• Click Trái: Mua ×1 cái", GREEN),
+            uiText("• Shift + Click Trái: Mua ×16 cái", AQUA),
+            uiText("• Click Phải: Mua nguyên stack ×64", GOLD),
+            uiText("✔ Túi đầy tự cất an toàn vào Hòm Thư!", GRAY)
+        ), true), null);
+
+        ActivitiesState.PlayerMailbox mail = state.playerMailboxes.get(pid);
+        boolean hasMail = (mail != null && !mail.isEmpty());
+        menu.setSlot(8, makeIcon(hasMail ? "minecraft:chest_minecart" : "minecraft:chest", 1,
+            hasMail ? uiText("📬 HÒM THƯ QUÀ (CÓ ĐỒ!)", GREEN, BOLD) : uiText("📬 HÒM THƯ QUÀ (Trống)", GRAY),
+            List.of(
+                hasMail ? uiText("Đang có " + mail.totalItemStacks() + " vật phẩm chờ rút!", YELLOW)
+                    : uiText("Đồ mua bị dư khi túi đầy sẽ cất tại đây.", GRAY),
+                uiText("▶ CLICK ĐỂ RÚT ĐỒ VỀ TÚI", AQUA)
+            ), hasMail), (p, s, b, a) -> {
+            claimMailbox(p);
+            openShopMenu(p, safeTab);
+        });
+
+        // Rows 1-4 (slots 9..44): Layout centered 4x7 (28 slots) for <= 28 items, or full 4x9 (36 slots) for 29..36 items!
+        List<ServerShopCatalog.ShopItem> items = cat.items();
+        if (items.size() <= 28) {
+            for (int row = 1; row <= 4; row++) {
+                menu.setSlot(row * 9 + 0, makeIcon(cat.borderPaneId(), 1, uiText(" ", GRAY), null, false), null);
+                menu.setSlot(row * 9 + 8, makeIcon(cat.borderPaneId(), 1, uiText(" ", GRAY), null, false), null);
+            }
+            for (int i = 0; i < items.size(); i++) {
+                int row = 1 + (i / 7);
+                int col = 1 + (i % 7);
+                putShopItemSlot(menu, row * 9 + col, items.get(i), bal, safeTab);
+            }
+        } else {
+            for (int i = 0; i < items.size() && i < 36; i++) {
+                putShopItemSlot(menu, 9 + i, items.get(i), bal, safeTab);
+            }
+        }
+
+        addNavigationBar(menu, 3);
+        menu.open(player);
+    }
+
+    private void putShopItemSlot(ServerChestMenu menu, int slot, ServerShopCatalog.ShopItem si, BigInteger bal, int currentTab) {
+        long p1 = si.unitPrice();
+        long p16 = p1 * 16L;
+        long p64 = p1 * 64L;
+        boolean canAfford1 = bal.compareTo(BigInteger.valueOf(p1)) >= 0;
+
+        List<class_2561> lore = new ArrayList<>();
+        if (si.note() != null && !si.note().isEmpty()) {
+            lore.add(uiText(si.note(), GRAY));
+            lore.add(uiText(" ", GRAY));
+        }
+        lore.add(uiText("• Click Trái (×1): ", WHITE).method_10852(uiText(fmtNum(p1) + " CD", canAfford1 ? GREEN : RED, BOLD)));
+        lore.add(uiText("• Shift + Trái (×16): ", WHITE).method_10852(uiText(fmtNum(p16) + " CD", bal.compareTo(BigInteger.valueOf(p16)) >= 0 ? AQUA : RED)));
+        lore.add(uiText("• Click Phải (×64): ", WHITE).method_10852(uiText(fmtNum(p64) + " CD", bal.compareTo(BigInteger.valueOf(p64)) >= 0 ? GOLD : RED)));
+        lore.add(uiText(" ", GRAY));
+        lore.add(canAfford1 ? uiText("▶ Bấm để mua ngay bằng CobbleDollars!", YELLOW) : uiText("✖ Không đủ CobbleDollars!", RED));
+
+        menu.setSlot(slot, makeIcon(si.itemId(), 1, uiText("✦ " + si.displayName(), AQUA, BOLD), lore, false),
+            (p, s, btn, actionType) -> {
+                int qty = (actionType == net.minecraft.class_1713.field_7794) ? 16 : (btn == 1 ? 64 : 1);
+                handleShopBuy(p, si, qty);
+                openShopMenu(p, currentTab);
+            });
+    }
+
+    public boolean handleShopBuy(class_3222 player, ServerShopCatalog.ShopItem si, int qty) {
+        if (player == null || si == null || qty <= 0 || qty > 64) return false;
+        long totalCost = si.unitPrice() * (long) qty;
+        BigInteger bal = getBalance(player);
+        if (bal.compareTo(BigInteger.valueOf(totalCost)) < 0) {
+            player.method_43496(txt("✖ [CỬA HÀNG] ", RED, BOLD)
+                .method_10852(txt("Không đủ tiền! Cần ", WHITE))
+                .method_10852(txt(fmtNum(totalCost) + " CD", YELLOW, BOLD))
+                .method_10852(txt(" để mua " + qty + "× " + si.displayName() + " (Ví: " + fmtNum(bal) + " CD).", GRAY)));
+            player.method_17356(class_3417.field_15008, class_3419.field_15248, 0.8f, 0.9f);
+            return false;
+        }
+        if (!tryDeductBalanceVerified(player, totalCost)) {
+            player.method_43496(txt("✖ Giao dịch không thể trừ tiền CobbleDollars. Vui lòng thử lại!", RED));
+            return false;
+        }
+
+        Map<String, Integer> items = new LinkedHashMap<>();
+        items.put(si.itemId(), qty);
+        giveItemsSafeToInventoryOrMailbox(player, items);
+        advanceQuests(player, ActivitiesState.QuestAction.BUY_SHOP, 1);
+
+        player.method_43496(txt("✔ [CỬA HÀNG] ", GREEN, BOLD)
+            .method_10852(txt("Đã mua ", WHITE))
+            .method_10852(txt(qty + "× " + si.displayName(), AQUA, BOLD))
+            .method_10852(txt(" với giá ", WHITE))
+            .method_10852(txt(fmtNum(totalCost) + " CD", GOLD, BOLD))
+            .method_10852(txt("!", WHITE)));
+        player.method_17356(class_3417.field_14709, class_3419.field_15248, 0.85f, 1.25f);
+        return true;
     }
 
     // ==================== CENTRAL SERVER FEATURE HUB (/menu, /hub, /chucnang) ====================
@@ -3404,7 +3733,7 @@ public class ActivitiesManager {
             uiText("Bấm vào từng biểu tượng bên dưới — không cần nhớ lệnh!", AQUA)
         ), true), null);
 
-        // Row 2: 4 Core Activities
+        // Row 2: 4 Core Activities (/nv, /bingo, /chotroi, /shop)
         menu.setSlot(19, makeIcon("minecraft:writable_book", 1, uiText("📜 NHIỆM VỤ NGÀY & TUẦN", GOLD, BOLD), List.of(
             uiText("Ngày: " + dailyDone + "/" + state.dailyQuests.size() + " (kho 50 nv, reset " + String.format("%02d:00", config.dailyResetHour) + " sáng VN)", YELLOW),
             uiText("Tuần: " + weeklyDone + "/" + state.weeklyQuests.size() + " (kho 75 nv, mỗi task có Chip + Master Ball)", AQUA),
@@ -3432,6 +3761,16 @@ public class ActivitiesManager {
             uiText("▶ CLICK ĐỂ VÀO CHỢ TRỜI (/chotroi)", GREEN, BOLD)
         ), marketAvailable > 0), (p, s, b, a) -> openMarketMenu(p));
 
+        menu.setSlot(25, makeIcon("legendarymonuments:galar_particle", 1, uiText("🛒 CỬA HÀNG QUẶNG & BLOCK", AQUA, BOLD), List.of(
+            uiText("Mua bằng CobbleDollars (" + ServerShopCatalog.totalItemCount() + " vật phẩm, 4 mục)!", YELLOW),
+            uiText("• Quặng & Khoáng Sản (có Galar Particle & Tumblestone)", WHITE),
+            uiText("• Gỗ, Đá, Bê Tông 16 màu, Kính, Đèn & Cây Cỏ", WHITE),
+            uiText("Click ×1 | Shift+Click ×16 | Click Phải ×64", GRAY),
+            uiText(" ", GRAY),
+            uiText("▶ CLICK ĐỂ MỞ CỬA HÀNG (/shop)", GREEN, BOLD)
+        ), true), (p, s, b, a) -> openShopMenu(p, 0));
+
+        // Row 3: Airdrop + World Boss + Mailbox + Quick Server Guide (4 balanced slots: 28, 30, 32, 34)
         List<class_2561> dropLore = new ArrayList<>();
         if (state.activeAirdrop != null) {
             ActivitiesState.ActiveAirdrop d = state.activeAirdrop;
@@ -3447,13 +3786,12 @@ public class ActivitiesManager {
             dropLore.add(uiText("Đợt kế tiếp rơi sau: " + fmtTime(sec), YELLOW));
             dropLore.add(uiText("Mỗi 2–3h rơi 1 hòm có Cột Tia Đỏ siêu dễ thấy!", WHITE));
         }
-        menu.setSlot(25, makeIcon("minecraft:beacon", 1, uiText("📦 HÒM THÍNH (CỘT TIA ĐỎ)", RED, BOLD), dropLore, state.activeAirdrop != null), (p, s, b, a) -> {
+        menu.setSlot(28, makeIcon("minecraft:beacon", 1, uiText("📦 HÒM THÍNH (CỘT TIA ĐỎ)", RED, BOLD), dropLore, state.activeAirdrop != null), (p, s, b, a) -> {
             p.method_7346();
             sendAirdropInfo(p);
         });
 
-        // Row 3: World Boss + Mailbox + Quick Server Guide
-        menu.setSlot(29, makeIcon("minecraft:dragon_head", 1, uiText("🐉 WORLD BOSS HUYỀN THOẠI", DARK_PURPLE, BOLD), List.of(
+        menu.setSlot(30, makeIcon("minecraft:dragon_head", 1, uiText("🐉 WORLD BOSS HUYỀN THOẠI", DARK_PURPLE, BOLD), List.of(
             uiText("Boss Huyền Thoại / Ảo Ảnh Lv.70–100 đánh hội đồng!", YELLOW),
             uiText("Hạ xong có 10 phút bắt (tối đa 1 con/người).", WHITE),
             uiText(" ", GRAY),
@@ -3479,18 +3817,18 @@ public class ActivitiesManager {
             mailLore.add(uiText("Quà nhiệm vụ quên nhận hoặc dư khi đầy túi", WHITE));
             mailLore.add(uiText("sẽ tự động lưu an toàn tại đây!", WHITE));
         }
-        menu.setSlot(31, makeIcon(hasMail ? "minecraft:chest_minecart" : "minecraft:chest", 1,
+        menu.setSlot(32, makeIcon(hasMail ? "minecraft:chest_minecart" : "minecraft:chest", 1,
             hasMail ? uiText("📬 HÒM THƯ QUÀ (CÓ QUÀ!)", GREEN, BOLD) : uiText("📬 HÒM THƯ QUÀ AN TOÀN", YELLOW),
             mailLore, hasMail), (p, s, b, a) -> {
             claimMailbox(p);
             openHubMenu(p);
         });
 
-        menu.setSlot(33, makeIcon("minecraft:compass", 1, uiText("📖 MẸO & TIỆN ÍCH SERVER", AQUA, BOLD), List.of(
+        menu.setSlot(34, makeIcon("minecraft:compass", 1, uiText("📖 MẸO & TIỆN ÍCH SERVER", AQUA, BOLD), List.of(
             uiText("• Đánh Boss: Bấm R hoặc /wb fight (Shift+R thả thú cưỡi)", WHITE),
+            uiText("• Cửa Hàng Quặng & Block: /shop (hoặc /cuahang)", YELLOW),
             uiText("• Táo Vàng Phù Phép: 8 Khối Vàng + 1 Táo", GOLD),
             uiText("• Waystones: Đặt xong tự chia sẻ toàn server", AQUA),
-            uiText("• Máy Gacha: Hỗ trợ Hopper đẩy xu & hút Capsule", YELLOW),
             uiText("• Đổi Skin: /skin set <tên_nick>", GREEN),
             uiText("• Đổi Tên Đồ Có Màu: gõ & / &#RRGGBB trong Đe hoặc /doiten", LIGHT_PURPLE),
             uiText("• La bàn tìm Công trình / Biome: Explorer's & Nature's", AQUA)
@@ -3544,18 +3882,23 @@ public class ActivitiesManager {
 
         menu.setSlot(47, makeIcon("minecraft:book", 1,
             uiText((activeTab == 0 ? "▶ " : "") + "📜 NHIỆM VỤ (/nv)", activeTab == 0 ? GREEN : GOLD, BOLD),
-            List.of(uiText("15 Task Ngày + 15 Task Tuần (Mốc 5/10/15 ×2)", GRAY), uiText("Click để mở!", WHITE)),
+            List.of(uiText("15 Task Ngày + 15 Task Tuần (Mốc 5/10/15)", GRAY), uiText("Click để mở!", WHITE)),
             activeTab == 0), (p, s, b, a) -> openQuestsMenu(p, false));
 
-        menu.setSlot(49, makeIcon("minecraft:filled_map", 1,
+        menu.setSlot(48, makeIcon("minecraft:filled_map", 1,
             uiText((activeTab == 1 ? "▶ " : "") + "🎯 BINGO 5×5 (/bingo)", activeTab == 1 ? GREEN : AQUA, BOLD),
             List.of(uiText("Bảng chung 25 loài spawn tự nhiên", GRAY), uiText("Click để mở!", WHITE)),
             activeTab == 1), (p, s, b, a) -> openBingoMenu(p));
 
-        menu.setSlot(51, makeIcon("minecraft:emerald", 1,
+        menu.setSlot(50, makeIcon("minecraft:emerald", 1,
             uiText((activeTab == 2 ? "▶ " : "") + "🏪 CHỢ TRỜI (/chotroi)", activeTab == 2 ? GREEN : YELLOW, BOLD),
             List.of(uiText("30 Pokémon reset mỗi 1 tiếng", GRAY), uiText("Click để mở!", WHITE)),
             activeTab == 2), (p, s, b, a) -> openMarketMenu(p));
+
+        menu.setSlot(51, makeIcon("legendarymonuments:galar_particle", 1,
+            uiText((activeTab == 3 ? "▶ " : "") + "🛒 CỬA HÀNG (/shop)", activeTab == 3 ? GREEN : AQUA, BOLD),
+            List.of(uiText("Quặng (Galar Particle) & Block xây dựng", GRAY), uiText("Click để mở!", WHITE)),
+            activeTab == 3), (p, s, b, a) -> openShopMenu(p, 0));
 
         List<class_2561> dropLore = new ArrayList<>();
         if (state.activeAirdrop != null) {
