@@ -26,7 +26,7 @@ Mod **World Raid Boss Huyền Thoại & Ảo Ảnh** đánh hội đồng toàn 
 
 ---
 
-## 2. `cobbleverse-activities` (`v1.4.4`)
+## 2. `cobbleverse-activities` (`v1.5.0`)
 
 Mod **Hoạt động Server & Tối ưu RAM** với giao diện Chest GUI chống lấy trộm đồ và hiển thị mô hình Pokémon 3D thật:
 
@@ -46,6 +46,9 @@ Mod **Hoạt động Server & Tối ưu RAM** với giao diện Chest GUI chốn
   - Giá Thường `8k–24k` CD, Hiếm `22k–45k` CD, Shiny `1.2M–2.5M` CD, Huyền Thoại `3.5M–6.0M` CD.
 - **Hòm Thính (`/thinh`, `/airdrop`):**
   - Rơi mỗi 2–3 giờ quanh người chơi online (Rương Ender trên **cột tia Beacon Đỏ cao chọc trời `Y=320`** xuyên thẳng tâm rương + cột bụi đỏ + biển chữ nổi Hologram + Boss Bar 20 phút), tự thu hồi hoàn trả nguyên vẹn 12 block gốc & xả chunk sau khi tất cả người chơi online đã nhặt.
+- **Đổi Tên Vật Phẩm Có Màu (`AnvilColorMixin` & `/doiten`, `/rename`):**
+  - **Trong Đe Vanilla (Anvil):** Gõ trực tiếp mã màu `&0–&f`, định dạng `&l`/`&o`/`&n`/`&m`/`&k`/`&r`, màu Hex 16 triệu màu `&#RRGGBB` hoặc chuyển sắc `<#FF0000:#00FFFF>Tên` (tự động bỏ in nghiêng mặc định, giữ nguyên chi phí XP gốc, 0 cần cài mod phía Client).
+  - **Lệnh nhanh 100% công khai (`/doiten <tên>`, `/rename <tên>`, `/doiten reset`):** Đổi tên món đồ đang cầm trên tay chính hỗ trợ đầy đủ `&`, `&#RRGGBB` và gradient nhiều mốc `<#RRGGBB:#RRGGBB:#RRGGBB>Chữ</g>`.
 - **Soi & Xả RAM (`/ram`, `/xaram`, `/clearram`):**
   - Báo cáo Heap/Off-Heap, số chunk từng Dimension, Top Entity, tải theo từng người chơi và xả chunk không dùng trên toàn bộ Dimension.
 
@@ -60,7 +63,7 @@ Mod **Hoạt động Server & Tối ưu RAM** với giao diện Chest GUI chốn
 
 ```text
 ├── legendary-world-boss/src/       # Mã nguồn Java + Mixin + fabric.mod.json (v2.2.9)
-├── cobbleverse-activities/src/     # Mã nguồn Java + fabric.mod.json (v1.4.4)
+├── cobbleverse-activities/src/     # Mã nguồn Java + Mixin + fabric.mod.json (v1.5.0)
 ├── configs/                        # File config JSON mặc định cho server
 ├── datapacks/                      # Datapack Gacha (Master 10%, Cherish 0.8%, bật Hopper)
 ├── releases/                       # 2 file .jar đã biên dịch sẵn (chỉ cần copy vào server/mods/)

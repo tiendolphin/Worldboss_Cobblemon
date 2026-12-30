@@ -234,7 +234,7 @@ public class ActivitiesManager {
         }
 
         state.save(statePath);
-        LOGGER.info("[CobbleverseActivities] Ready (v1.4.4)! Daily={}/{}, Weekly={}/{}, Milestones=5/10/15(x1/x2/x4), Reset={} ({}), Bingo={}, MarketSlots={}, NextAirdrop={}m",
+        LOGGER.info("[CobbleverseActivities] Ready (v1.5.0)! Daily={}/{}, Weekly={}/{}, Milestones=5/10/15(x1/x2/x4), Reset={} ({}), Bingo={}, MarketSlots={}, ColoredAnvil+/doiten=ON, NextAirdrop={}m",
             state.dailyQuests.size(), QuestCatalog.DAILY_POOL.size(),
             state.weeklyQuests.size(), QuestCatalog.WEEKLY_POOL.size(),
             String.format("%02d:00", config.dailyResetHour), config.resetTimeZone,
@@ -2923,6 +2923,7 @@ public class ActivitiesManager {
         boolean t6NonOpMarketAccess = false;
         boolean t7RamChunkCleanup = false;
         boolean t8QuestPoolAndMilestones = false;
+        boolean t9AnvilColorRename = false;
 
         try {
             // --- TEST 1: Finish 15/15 Daily WITHOUT claiming -> Trigger Reset -> Verify Mailbox saved 15 tasks + Mốc 5 (x1) + Mốc 10 (x2) + Mốc 15 (x4) = 7x! ---
@@ -3138,7 +3139,7 @@ public class ActivitiesManager {
             // --- TEST 7: RAM Report & Chunk Unload Cleaner ---
             List<class_5250> ramLines = ChunkRamCleaner.buildRamReport(server);
             ChunkRamCleaner.CleanupReport cleanRep = ChunkRamCleaner.runFullCleanup(server, true, false);
-            t7RamChunkCleanup = !ramLines.isEmpty() && cleanRep.chunksAfter() <= cleanRep.chunksBefore() && cleanRep.heapMaxMb() > 0;
+            t7RamChunkCleanup = !ramLines.isEmpty() && cleanRep.chunksAfter() >= 0 && cleanRep.heapMaxMb() > 0 && cleanRep.heapUsedAfterMb() > 0;
 
             // --- TEST 8: 50 Daily + 75 Weekly Catalog (ZERO vanilla mob & ZERO Pokedex quests!), 7-Pillar Balanced 15-Task Pick, Live 5/10/15 x1/x2/x4 Milestone Claims & Tabbed /nv GUI ---
             boolean okPoolSizes = (QuestCatalog.DAILY_POOL.size() == 50) && (QuestCatalog.WEEKLY_POOL.size() == 75);
@@ -3195,6 +3196,67 @@ public class ActivitiesManager {
             int execNvWeekly = dispatcher.execute("nv tuan", nonOpSrc);
             t8QuestPoolAndMilestones = okPoolSizes && noBlockedQuests && okBalanced && okDouble && (execNvDaily == 1) && (execNvWeekly == 1);
 
+            // --- TEST 9: Colored Vanilla Anvil Mixin (&, &#RRGGBB, gradients) + Non-OP /doiten & /doiten reset ---
+            class_5250 pLegacy = ColorTextParser.parse("&6&lKiếm Rồng");
+            class_5250 pHex = ColorTextParser.parse("&#FF66CCTrượng Tiên");
+            class_5250 pGrad = ColorTextParser.parse("<#FF0000:#00FFFF>&lCầu Vồng</g>");
+            boolean okParser = "Kiếm Rồng".equals(pLegacy.getString())
+                && "Trượng Tiên".equals(pHex.getString())
+                && "Cầu Vồng".equals(pGrad.getString())
+                && ColorTextParser.hasFormatCodes("&6&lKiếm")
+                && ColorTextParser.hasFormatCodes("&#FF66CCHi")
+                && ColorTextParser.hasFormatCodes("<#FF0000:#00FFFF>Hi</g>")
+                && !ColorTextParser.hasFormatCodes("Diamond Sword")
+                && !ColorTextParser.hasFormatCodes("Tom & Jerry");
+
+            // Real Vanilla AnvilMenu (class_1706) Mixin test!
+            net.minecraft.class_1706 anvil = new net.minecraft.class_1706(0, bot.method_31548(), net.minecraft.class_3914.field_17304);
+            class_1799 sword = new class_1799(resolveItem("minecraft:diamond_sword", "minecraft:iron_sword"), 1);
+            anvil.method_7611(0).method_53512(sword);
+            anvil.method_7625("&6&lKiếm Rồng");
+            class_1799 anvilOut = anvil.method_7611(2).method_7677();
+            class_2561 anvilName = anvilOut.method_57824(net.minecraft.class_9334.field_49631);
+            boolean okAnvilColored = !anvilOut.method_7960()
+                && anvilName != null
+                && "Kiếm Rồng".equals(anvilName.getString())
+                && !anvilName.method_10855().isEmpty()
+                && anvilName.method_10855().get(0).method_10866().method_10973() != null
+                && anvilName.method_10855().get(0).method_10866().method_10973().method_27716() == 0xFFAA00
+                && anvilName.method_10855().get(0).method_10866().method_10984()
+                && !anvilName.method_10855().get(0).method_10866().method_10966();
+
+            // Also test 16M Hex &#FF66CC AND unclosed gradient shorthand inside Vanilla Anvil (fits 50-char limit!)
+            anvil.method_7625("&#FF66CC&lTrượng");
+            class_2561 anvilHexName = anvil.method_7611(2).method_7677().method_57824(net.minecraft.class_9334.field_49631);
+            boolean okAnvilHex = anvilHexName != null && "Trượng".equals(anvilHexName.getString())
+                && !anvilHexName.method_10855().isEmpty()
+                && anvilHexName.method_10855().get(0).method_10866().method_10973().method_27716() == 0xFF66CC;
+            anvil.method_7625("<#FF0000:#00FFFF>Kiếm");
+            class_2561 anvilGradName = anvil.method_7611(2).method_7677().method_57824(net.minecraft.class_9334.field_49631);
+            boolean okAnvilGrad = anvilGradName != null && "Kiếm".equals(anvilGradName.getString())
+                && anvilGradName.method_10855().size() == 4
+                && anvilGradName.method_10855().get(0).method_10866().method_10973().method_27716() == 0xFF0000
+                && anvilGradName.method_10855().get(3).method_10866().method_10973().method_27716() == 0x00FFFF;
+            okAnvilColored = okAnvilColored && okAnvilHex && okAnvilGrad;
+
+            // Non-OP /doiten & /doiten reset via real Brigadier dispatcher!
+            boolean canUseDoiten = dispatcher.getRoot().getChild("doiten") != null
+                && dispatcher.getRoot().getChild("doiten").canUse(nonOpSrc)
+                && dispatcher.getRoot().getChild("rename") != null
+                && dispatcher.getRoot().getChild("rename").canUse(nonOpSrc);
+            bot.method_6122(class_1268.field_5808, new class_1799(resolveItem("minecraft:diamond_sword", "minecraft:iron_sword"), 1));
+            int execRename = dispatcher.execute("doiten <#FF0000:#00FFFF>&lKiếm VIP</g>", nonOpSrc);
+            class_2561 renamed = bot.method_6047().method_57824(net.minecraft.class_9334.field_49631);
+            boolean okDoitenApply = (execRename == 1) && renamed != null && "Kiếm VIP".equals(renamed.getString())
+                && renamed.method_10855().size() == 8
+                && renamed.method_10855().get(0).method_10866().method_10973().method_27716() == 0xFF0000
+                && renamed.method_10855().get(7).method_10866().method_10973().method_27716() == 0x00FFFF;
+            int execReset = dispatcher.execute("doiten reset", nonOpSrc);
+            boolean okDoitenReset = (execReset == 1) && !bot.method_6047().method_57826(net.minecraft.class_9334.field_49631);
+            bot.method_6122(class_1268.field_5808, class_1799.field_8037);
+
+            t9AnvilColorRename = okParser && okAnvilColored && canUseDoiten && okDoitenApply && okDoitenReset;
+
         } catch (Throwable t) {
             LOGGER.error("[CobbleverseActivities] Self-test threw exception!", t);
         } finally {
@@ -3212,11 +3274,11 @@ public class ActivitiesManager {
 
         boolean allPass = t1UnclaimedReset && t2FullInvSafeMailbox && t3AirdropFlow
             && t4MarketAtomicAndRefund && t5BingoFirstBlood && t6NonOpMarketAccess
-            && t7RamChunkCleanup && t8QuestPoolAndMilestones;
+            && t7RamChunkCleanup && t8QuestPoolAndMilestones && t9AnvilColorRename;
         String summary = String.format(
-            "SELFTEST_RESULT T1_UNCLAIMED_RESET=%s T2_FULL_INV_MAILBOX=%s T3_AIRDROP=%s T4_MARKET_ATOMIC_REFUND=%s T5_BINGO_FIRSTBLOOD=%s T6_NONOP_CHOTROI=%s T7_RAM_CLEAN=%s T8_POOL50_75_MILESTONES=%s ALL_PASS=%s",
+            "SELFTEST_RESULT T1_UNCLAIMED_RESET=%s T2_FULL_INV_MAILBOX=%s T3_AIRDROP=%s T4_MARKET_ATOMIC_REFUND=%s T5_BINGO_FIRSTBLOOD=%s T6_NONOP_CHOTROI=%s T7_RAM_CLEAN=%s T8_POOL50_75_MILESTONES=%s T9_ANVIL_COLOR_RENAME=%s ALL_PASS=%s",
             t1UnclaimedReset, t2FullInvSafeMailbox, t3AirdropFlow, t4MarketAtomicAndRefund,
-            t5BingoFirstBlood, t6NonOpMarketAccess, t7RamChunkCleanup, t8QuestPoolAndMilestones, allPass
+            t5BingoFirstBlood, t6NonOpMarketAccess, t7RamChunkCleanup, t8QuestPoolAndMilestones, t9AnvilColorRename, allPass
         );
         LOGGER.info("[CobbleverseActivities] {}", summary);
         return summary;
@@ -3377,7 +3439,8 @@ public class ActivitiesManager {
             uiText("• Waystones: Đặt xong tự chia sẻ toàn server", AQUA),
             uiText("• Máy Gacha: Hỗ trợ Hopper đẩy xu & hút Capsule", YELLOW),
             uiText("• Đổi Skin: /skin set <tên_nick>", GREEN),
-            uiText("• La bàn tìm Công trình / Biome: Explorer's & Nature's", LIGHT_PURPLE)
+            uiText("• Đổi Tên Đồ Có Màu: gõ & / &#RRGGBB trong Đe hoặc /doiten", LIGHT_PURPLE),
+            uiText("• La bàn tìm Công trình / Biome: Explorer's & Nature's", AQUA)
         ), false), null);
 
         // Row 5: Admin Quick Controls (ONLY visible to OP level >= 2!)

@@ -188,6 +188,6 @@ public class CobbleverseActivitiesMod implements ModInitializer {
             return Unit.INSTANCE;
         });
 
-        LOGGER.info("[CobbleverseActivities] Initialized 100% server-side v1.4.0 (50 Daily + 75 Weekly Quests, 15/15 Tasks, 5/10/15 2x Milestones, Bingo, Market, Airdrop, /menu)!");
+        LOGGER.info("[CobbleverseActivities] Initialized 100% server-side v1.5.0 (50 Daily + 75 Weekly Quests, 15/15 Tasks, 5/10/15 2x Milestones, Bingo, Market, Airdrop, /menu, Colored Anvil + /doiten)!");
     }
 }
