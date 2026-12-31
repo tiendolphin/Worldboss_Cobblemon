@@ -58,10 +58,16 @@ public final class ServerChestMenu {
     }
 
     public void open(class_3222 player) {
-        // In-place refresh if player already has THIS exact menu screen open -> ZERO cursor snap to center!
+        // 1) Same screenKey -> seamless IN-PLACE update! ZERO CloseScreen/OpenScreen packets, ZERO cursor snap!
         if (player.field_7512 instanceof ReadOnlyHandler rh && rh.screenKey.equals(this.screenKey)) {
             rh.updateInPlace(this.inv, this.handlers);
             return;
+        }
+        // 2) Switching between our own ReadOnlyHandler menus (e.g. /menu <-> /shop <-> /nv <-> /chotroi <-> /bingo):
+        // Silently close the previous handler server-side WITHOUT sending CloseScreenS2CPacket so the client
+        // never locks & recenters the mouse cursor between tabs!
+        if (player.field_7512 instanceof ReadOnlyHandler) {
+            player.method_14247();
         }
         player.method_17355(new class_747(
             (syncId, playerInv, p) -> new ReadOnlyHandler(syncId, playerInv, inv, handlers, screenKey),
@@ -78,6 +84,7 @@ public final class ServerChestMenu {
         private final class_1277 container;
         private final Map<Integer, ClickHandler> handlers;
         private final String screenKey;
+        private boolean insideClick = false;
 
         ReadOnlyHandler(
             int syncId,
@@ -98,9 +105,14 @@ public final class ServerChestMenu {
             }
             this.handlers.clear();
             this.handlers.putAll(newHandlers);
-            this.method_34254(class_1799.field_8037); // clear carried stack
-            this.method_34252(); // broadcastChanges
-            this.method_37420(); // sendAllDataToRemote (syncs chest + player inventory cleanly!)
+            this.method_34254(class_1799.field_8037); // ensure carried stack stays empty
+            if (!insideClick) {
+                // External refresh outside click (e.g. command re-opening same screenKey): delta-sync once!
+                this.method_7623();
+            }
+            // When insideClick == true, Vanilla ServerPlayNetworkHandler.onClickSlot automatically runs ONE clean
+            // delta sendContentUpdates() right after method_7593 returns — eliminating 4x redundant full 90-slot
+            // InventoryS2CPacket bursts & revision-mismatch micro-hitches during rapid clicking!
         }
 
         @Override
@@ -115,23 +127,29 @@ public final class ServerChestMenu {
 
         @Override
         public void method_7593(int slotIndex, int button, class_1713 actionType, class_1657 player) {
-            // Block ALL item pickup/movement — trigger server callback on menu slot clicks only
+            // Block ALL item pickup/movement — always keep server carried stack empty
             this.method_34254(class_1799.field_8037);
+
+            // Ignore drag-paint (QUICK_CRAFT) & hotbar-swap (SWAP) so slight 1px mouse twitch during rapid clicking
+            // or hotbar key presses NEVER cause accidental multi-buys or drag-cursor stutter!
+            if (actionType == class_1713.field_7789 || actionType == class_1713.field_7791) {
+                return;
+            }
+
             if (player instanceof class_3222 sp && slotIndex >= 0 && slotIndex < 54) {
                 ClickHandler cb = handlers.get(slotIndex);
                 if (cb != null) {
-                    cb.onClick(sp, slotIndex, button, actionType);
+                    insideClick = true;
+                    try {
+                        cb.onClick(sp, slotIndex, button, actionType);
+                    } finally {
+                        insideClick = false;
+                        if (sp.field_7512 == this) {
+                            this.method_34254(class_1799.field_8037);
+                        }
+                    }
                 }
-                // Only resync if the player STILL has THIS exact menu open (avoid clobbering newly opened screen!)
-                if (sp.field_7512 == this) {
-                    this.method_34254(class_1799.field_8037);
-                    this.method_34252();
-                    this.method_37420();
-                }
-                return;
             }
-            this.method_34252();
-            this.method_37420();
         }
     }
 }

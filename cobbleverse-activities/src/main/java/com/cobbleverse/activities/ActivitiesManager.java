@@ -236,7 +236,7 @@ public class ActivitiesManager {
         }
 
         state.save(statePath);
-        LOGGER.info("[CobbleverseActivities] Ready (v1.7.0)! Daily={}/{}, Weekly={}/{}, Milestones=5/10/15(x1/x2/x4, DailyChipMaster=0/1/1), Reset={} ({}), Bingo={}, MarketSlots={}, ShopCats={}, ShopItems={}, InPlaceGUI=ON, ColoredAnvil+/doiten=ON, FossilNbtFix=ON, NextAirdrop={}m",
+        LOGGER.info("[CobbleverseActivities] Ready (v1.7.1)! Daily={}/{}, Weekly={}/{}, Milestones=5/10/15(x1/x2/x4, DailyChipMaster=0/1/1), Reset={} ({}), Bingo={}, MarketSlots={}, ShopCats={}, ShopItems={}, InPlaceGUI=ON, ZeroHitchDeltaSync=ON, ColoredAnvil+/doiten=ON, FossilNbtFix=ON, NextAirdrop={}m",
             state.dailyQuests.size(), QuestCatalog.DAILY_POOL.size(),
             state.weeklyQuests.size(), QuestCatalog.WEEKLY_POOL.size(),
             String.format("%02d:00", config.dailyResetHour), config.resetTimeZone,
@@ -3533,14 +3533,26 @@ public class ActivitiesManager {
                     && shopH.method_7611(10).method_7677().method_7909() == resolveItem("minecraft:white_wool", null);
                 // Click slot 10 directly through ReadOnlyHandler -> buys 1x White Wool & keeps SAME handler!
                 int woolBefore = countItemInInv(bot, "minecraft:white_wool");
+                // Accidental 1px drag (QUICK_CRAFT) & hotbar SWAP MUST be ignored (0 buys, 0 hitch)!
+                shopH.method_7593(10, 0, net.minecraft.class_1713.field_7789, bot);
+                shopH.method_7593(10, 0, net.minecraft.class_1713.field_7791, bot);
+                boolean okDragIgnored = (bot.field_7512 == shopH)
+                    && countItemInInv(bot, "minecraft:white_wool") == woolBefore;
+                // Real click (PICKUP) + rapid double-click (PICKUP_ALL) MUST both buy cleanly with empty cursor!
                 shopH.method_7593(10, 0, net.minecraft.class_1713.field_7790, bot);
-                boolean okClickBuyInPlace = (bot.field_7512 == shopH)
-                    && countItemInInv(bot, "minecraft:white_wool") == woolBefore + 1;
+                shopH.method_7593(10, 0, net.minecraft.class_1713.field_7793, bot);
+                boolean okClickBuyInPlace = okDragIgnored
+                    && (bot.field_7512 == shopH)
+                    && shopH.method_34255().method_7960()
+                    && countItemInInv(bot, "minecraft:white_wool") == woolBefore + 2;
                 // Open Bulk Picker in-place & click +8 button (slot 20)
                 openShopBulkPicker(bot, 4, 1, ServerShopCatalog.CATEGORIES.get(4).pages().get(1).items().get(0));
                 shopH.method_7593(20, 0, net.minecraft.class_1713.field_7790, bot);
                 boolean okBulkInPlace = (bot.field_7512 == shopH)
-                    && countItemInInv(bot, "minecraft:white_wool") == woolBefore + 9;
+                    && countItemInInv(bot, "minecraft:white_wool") == woolBefore + 10;
+
+                // Cross-menu silent swap (shop -> quests via method_14247 without CloseScreenS2CPacket) must never throw!
+                openQuestsMenu(bot, false);
 
                 // Same in-place check for Quests (Daily -> Weekly)
                 ServerChestMenu seedQ = new ServerChestMenu(uiText("Quests", GOLD), "quests");
@@ -3598,6 +3610,17 @@ public class ActivitiesManager {
             }
         }
         return total;
+    }
+
+    private Map<net.minecraft.class_1792, Integer> buildInventoryCounts(class_3222 player) {
+        Map<net.minecraft.class_1792, Integer> counts = new HashMap<>();
+        for (int i = 0; i < 36; i++) {
+            class_1799 st = player.method_31548().method_5438(i);
+            if (!st.method_7960()) {
+                counts.merge(st.method_7909(), st.method_7947(), Integer::sum);
+            }
+        }
+        return counts;
     }
 
     private int countPlayerMons(class_3222 player) {
@@ -3736,11 +3759,15 @@ public class ActivitiesManager {
         putShopModeToggleAndMailbox(menu, player, pid, () -> openShopCategory(player, safeCat, safePage));
 
         // Rows 1..4: Clean 4x7 framed showcase (28 slots: 10..16, 19..25, 28..34, 37..43)
+        // Single 36-slot pre-scan instead of 28x36 = 1,008 scans per click!
+        Map<net.minecraft.class_1792, Integer> invCounts = buildInventoryCounts(player);
         List<ServerShopCatalog.ShopItem> items = page.items();
         for (int i = 0; i < items.size() && i < 28; i++) {
             int row = 1 + (i / 7);
             int col = 1 + (i % 7);
-            putShopItemSlotV2(menu, player, row * 9 + col, items.get(i), bal, safeCat, safePage, bulkMode);
+            ServerShopCatalog.ShopItem si = items.get(i);
+            int owned = invCounts.getOrDefault(resolveItem(si.itemId(), null), 0);
+            putShopItemSlotV2(menu, row * 9 + col, si, bal, owned, safeCat, safePage, bulkMode);
         }
 
         addNavigationBar(menu, 3);
@@ -3749,10 +3776,10 @@ public class ActivitiesManager {
 
     private void putShopItemSlotV2(
         ServerChestMenu menu,
-        class_3222 player,
         int slot,
         ServerShopCatalog.ShopItem si,
         BigInteger bal,
+        int owned,
         int catIdx,
         int pageIdx,
         boolean bulkMode
@@ -3763,7 +3790,6 @@ public class ActivitiesManager {
         boolean can1 = bal.compareTo(BigInteger.valueOf(p1)) >= 0;
         boolean can16 = bal.compareTo(BigInteger.valueOf(p16)) >= 0;
         boolean can64 = bal.compareTo(BigInteger.valueOf(p64)) >= 0;
-        int owned = countItemInInv(player, si.itemId());
 
         List<class_2561> lore = new ArrayList<>();
         if (si.note() != null && !si.note().isEmpty()) {

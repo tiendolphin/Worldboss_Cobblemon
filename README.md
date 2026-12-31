@@ -26,9 +26,9 @@ Mod **World Raid Boss Huyền Thoại & Ảo Ảnh** đánh hội đồng toàn 
 
 ---
 
-## 2. `cobbleverse-activities` (`v1.7.0`)
+## 2. `cobbleverse-activities` (`v1.7.1`)
 
-Mod **Hoạt động Server & Tối ưu RAM** với giao diện Chest GUI chống lấy trộm đồ, **cập nhật tại chỗ không giật con trỏ chuột về giữa màn hình** (`In-Place Refresh`) và hiển thị mô hình Pokémon 3D thật:
+Mod **Hoạt động Server & Tối ưu RAM** với giao diện Chest GUI chống lấy trộm đồ, **cập nhật tại chỗ chuẩn Vanilla Delta-Sync không giật/khựng chuột** (`In-Place Refresh` + `ZeroHitchDeltaSync` — loại bỏ 4 gói full-sync thừa mỗi click, giữ nguyên vị trí chuột kể cả khi chuyển tab ở thanh menu dưới, chặn kéo chuột 1px `QUICK_CRAFT` & phím `SWAP`) và hiển thị mô hình Pokémon 3D thật:
 
 - **Menu Trung Tâm (`/menu`, `/hub`, `/chucnang`):**
   - 100% lệnh thuần người chơi mở bảng tổng hợp toàn bộ tính năng server (`/nv`, `/bingo`, `/chotroi`, `/thinh`, `/wb status`/`/wb fight`, Hòm Thư Quà, hướng dẫn nhanh + hàng công cụ quản trị ẩn riêng cho OP), gắn thêm nút `🏠 MENU CHÍNH` ở thanh đáy mọi giao diện.
@@ -74,7 +74,7 @@ Mod **Hoạt động Server & Tối ưu RAM** với giao diện Chest GUI chốn
 
 ```text
 ├── legendary-world-boss/src/       # Mã nguồn Java + Mixin + fabric.mod.json (v2.2.9)
-├── cobbleverse-activities/src/     # Mã nguồn Java + Mixin + fabric.mod.json (v1.7.0)
+├── cobbleverse-activities/src/     # Mã nguồn Java + Mixin + fabric.mod.json (v1.7.1)
 ├── configs/                        # File config JSON mặc định cho server
 ├── datapacks/                      # Datapack Gacha (Master 10%, Cherish 0.8%, bật Hopper)
 ├── releases/                       # 2 file .jar đã biên dịch sẵn (chỉ cần copy vào server/mods/)
