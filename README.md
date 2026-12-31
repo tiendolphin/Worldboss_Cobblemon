@@ -26,7 +26,7 @@ Mod **World Raid Boss Huyền Thoại & Ảo Ảnh** đánh hội đồng toàn 
 
 ---
 
-## 2. `cobbleverse-activities` (`v1.6.1`)
+## 2. `cobbleverse-activities` (`v1.7.0`)
 
 Mod **Hoạt động Server & Tối ưu RAM** với giao diện Chest GUI chống lấy trộm đồ, **cập nhật tại chỗ không giật con trỏ chuột về giữa màn hình** (`In-Place Refresh`) và hiển thị mô hình Pokémon 3D thật:
 
@@ -41,8 +41,15 @@ Mod **Hoạt động Server & Tối ưu RAM** với giao diện Chest GUI chốn
   - **100% loài có thể spawn tự nhiên ngoài tự nhiên** (lọc trực tiếp từ `CobblemonSpawnPools.WORLD_SPAWN_POOL`, loại sạch loài không spawn / huyền thoại / hóa thạch / quá hiếm).
   - **Hiển thị trực quan:** Ô mình đã bắt = nền **Xanh lá**; ô chưa bắt luôn **giữ nguyên mô hình Pokémon 3D thật** (nếu người khác trong server đã bắt thì hiện tên vàng `★ [SV ĐÃ BẮT]` + tên người đã bắt trong trạng thái).
   - **Phần thưởng mới:** mỗi ô bắt trúng thưởng ngay **`8× Exp Candy XL + 8,000 CD`**, mỗi hàng **`2× Táo Vàng Phù Phép + 2× Master Ball + 43,000 CD`** *(First-Blood)* / **`+ 23,000 CD`** *(người nối sau)*, Full vòng 25/25 thưởng **`64× Exp Candy XL + 12× Táo Vàng Phù Phép + 200,000 CD`**.
-- **Cửa Hàng Quặng & Block Xây Dựng (`/shop`, `/cuahang`):**
-  - 100% lệnh công khai mua bằng **CobbleDollars** với **4 Tab (`108` vật phẩm)**: **Quặng & Khoáng Sản** *(có `Galar Particle` `3,500 CD`, `Galar Particle Block`, `Tumblestone`, khoáng sản cơ bản — không bán Diamond/Netherite/Ancient Debris)*, **Gỗ & Đá Xây Dựng**, **Kính / Bê Tông 16 màu / Đất Nung**, và **Đèn / Cây Cỏ / Trang Trí** *(có `Galarian Torch`)*. Hỗ trợ **Click trái `×1` • Shift+Click `×16` • Click phải `×64`**, túi đầy tự cất an toàn vào Hòm Thư.
+- **Cửa Hàng Quặng & Xây Dựng v2.0 (`/shop`, `/cuahang` — phong cách EconomyShopGUI / ShopGUI+):**
+  - 100% lệnh công khai thanh toán bằng **CobbleDollars** với **Sảnh Danh Mục đối xứng 6 mục (`218` vật phẩm)**, phân trang theo đúng nhóm màu/chất liệu (không bị cắt đôi bộ màu), viền kính phối màu riêng từng mục & cập nhật tại chỗ 0% giật chuột:
+    1. **⛏ Quặng & Khoáng Sản (`16` món):** giữ nguyên bộ cũ có `Galar Particle` (`3,500 CD`), `Khối Galar Particle ×9`, 3 loại `Tumblestone` & khoáng sản cơ bản *(không bán Diamond / Netherite / Ancient Debris)*.
+    2. **🪵 Gỗ & Sản Phẩm Gỗ (`41` món — 2 trang):** đủ 12 loại Log *(gồm Gỗ Apricorn Cobblemon)*, 12 loại Gỗ Bóc Vỏ (`Stripped`), 12 loại Ván (`Planks`), Tre Mosaic, Rễ Đước, Kệ Sách, Thang & Giàn Giáo.
+    3. **🧱 Đá, Gạch & Kiến Trúc `1.21` (`56` món — 2 trang):** full Stone/Mossy/Cracked/Chiseled, Deepslate, Tuff `1.21`, Đồng Waxed `1.21` (4 cấp oxy hóa không rỉ), Blackstone/Gilded, Quartz, Prismarine, Mud Bricks & 7 loại Gạch/Đá mài Tumblestone Cobblemon.
+    4. **🌈 Bê Tông & Đất Nung (`33` món — 2 trang):** Trang 1 full 16 màu Concrete • Trang 2 full 17 màu Terracotta.
+    5. **🪟 Kính Màu, Len & Thuốc Nhuộm (`50` món — 3 trang):** Trang 1 Kính trong/Tinted & 16 màu Kính • Trang 2 full 16 màu Len • Trang 3 full 16 màu Thuốc Nhuộm.
+    6. **💡 Đèn & Ánh Sáng (`22` món — 1 trang):** Đuốc, Đuốc Galar, Đèn Lồng, Xích, Glowstone, Sea Lantern, Shroomlight, End Rod, 3 màu Froglight, 4 màu Đèn Đồng `1.21` (Waxed), Nến & Lửa Trại.
+  - Hỗ trợ **2 chế độ chuyển bằng 1 click**: **⚡ Mua Nhanh** (`Click Trái ×1` • `Shift+Trái ×16` • `Click Phải ×64` • `Phím Q / Nút Giữa` mở Chọn SLL) và **🧮 Bảng Chọn SLL** (`×1 / ×8 / ×16 / ×32 / ×64 / ×320 (5 stack) / ×576 (9 stack)`), túi đầy tự cất Hòm Thư an toàn.
 - **Chợ Trời Pokémon (`/chotroi`, `/market`, `/ct`, `/cho`):**
   - 100% lệnh thuần người chơi không cần OP, **30 slot đối xứng `5×6` trên 1 màn hình** (chống trùng loài) reset mỗi 1 giờ, xác nhận 2 bước & giao dịch nguyên tử (tự hoàn 100% tiền nếu đầy Party + PC).
   - Giá Thường `8k–24k` CD, Hiếm `22k–45k` CD, Shiny `1.2M–2.5M` CD, Huyền Thoại `3.5M–6.0M` CD.
@@ -67,7 +74,7 @@ Mod **Hoạt động Server & Tối ưu RAM** với giao diện Chest GUI chốn
 
 ```text
 ├── legendary-world-boss/src/       # Mã nguồn Java + Mixin + fabric.mod.json (v2.2.9)
-├── cobbleverse-activities/src/     # Mã nguồn Java + Mixin + fabric.mod.json (v1.6.1)
+├── cobbleverse-activities/src/     # Mã nguồn Java + Mixin + fabric.mod.json (v1.7.0)
 ├── configs/                        # File config JSON mặc định cho server
 ├── datapacks/                      # Datapack Gacha (Master 10%, Cherish 0.8%, bật Hopper)
 ├── releases/                       # 2 file .jar đã biên dịch sẵn (chỉ cần copy vào server/mods/)

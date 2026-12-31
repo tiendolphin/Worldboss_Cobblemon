@@ -139,12 +139,12 @@ public final class ActivitiesCommands {
                     .executes(ctx -> {
                         class_3222 p = ctx.getSource().method_44023();
                         if (p == null) {
-                            ctx.getSource().method_9226(() -> txt("Cửa Hàng Quặng & Block: "
+                            ctx.getSource().method_9226(() -> txt("Cửa Hàng Quặng & Xây Dựng: "
                                 + ServerShopCatalog.CATEGORIES.size() + " danh mục, "
                                 + ServerShopCatalog.totalItemCount() + " vật phẩm (CobbleDollars)", AQUA), false);
                             return 1;
                         }
-                        manager.openShopMenu(p, 0);
+                        manager.openShopHub(p);
                         return 1;
                     })
             );

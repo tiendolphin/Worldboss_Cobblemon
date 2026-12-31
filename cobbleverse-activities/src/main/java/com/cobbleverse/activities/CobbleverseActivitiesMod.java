@@ -188,6 +188,6 @@ public class CobbleverseActivitiesMod implements ModInitializer {
             return Unit.INSTANCE;
         });
 
-        LOGGER.info("[CobbleverseActivities] Initialized 100% server-side v1.6.1 (In-Place No-Cursor-Reset GUI, 50 Daily + 75 Weekly Quests [No Bingo], 4-Tab /shop, Bingo, Market, Airdrop, /menu, Colored Anvil + /doiten, Fossil NBT CrashFix)!");
+        LOGGER.info("[CobbleverseActivities] Initialized 100% server-side v1.7.0 (Shop v2.0 6-Cat Hub + Bulk Buy x576 + In-Place GUI, 50 Daily + 75 Weekly Quests [No Bingo], Bingo, Market, Airdrop, /menu, Colored Anvil + /doiten, Fossil NBT CrashFix)!");
     }
 }

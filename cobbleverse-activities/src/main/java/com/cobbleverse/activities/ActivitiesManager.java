@@ -184,6 +184,7 @@ public class ActivitiesManager {
     private long tickCounter = 0L;
     private boolean stateDirty = false;
     private final Map<UUID, PendingPurchase> pendingMarketConfirm = new HashMap<>();
+    private final Set<UUID> shopBulkPickerMode = new HashSet<>();
     // Lightweight per-player runtime trackers (cleared on stop/prune, zero leak!)
     private final Map<UUID, PlayerPosSample> lastPlayerPos = new HashMap<>();
     private final Map<UUID, Integer> lastVillagerTrades = new HashMap<>();
@@ -235,12 +236,12 @@ public class ActivitiesManager {
         }
 
         state.save(statePath);
-        LOGGER.info("[CobbleverseActivities] Ready (v1.6.1)! Daily={}/{}, Weekly={}/{}, Milestones=5/10/15(x1/x2/x4, DailyChipMaster=0/1/1), Reset={} ({}), Bingo={}, MarketSlots={}, ShopItems={}, InPlaceGUI=ON, ColoredAnvil+/doiten=ON, FossilNbtFix=ON, NextAirdrop={}m",
+        LOGGER.info("[CobbleverseActivities] Ready (v1.7.0)! Daily={}/{}, Weekly={}/{}, Milestones=5/10/15(x1/x2/x4, DailyChipMaster=0/1/1), Reset={} ({}), Bingo={}, MarketSlots={}, ShopCats={}, ShopItems={}, InPlaceGUI=ON, ColoredAnvil+/doiten=ON, FossilNbtFix=ON, NextAirdrop={}m",
             state.dailyQuests.size(), QuestCatalog.DAILY_POOL.size(),
             state.weeklyQuests.size(), QuestCatalog.WEEKLY_POOL.size(),
             String.format("%02d:00", config.dailyResetHour), config.resetTimeZone,
             state.bingo.speciesIds.size(),
-            state.market.listings.size(), ServerShopCatalog.totalItemCount(), Math.max(0L, (state.nextAirdropAtMs - now) / 60_000L));
+            state.market.listings.size(), ServerShopCatalog.CATEGORIES.size(), ServerShopCatalog.totalItemCount(), Math.max(0L, (state.nextAirdropAtMs - now) / 60_000L));
     }
 
     public void onServerStopping() {
@@ -248,6 +249,7 @@ public class ActivitiesManager {
             airdropBossBar.method_14094();
         }
         pendingMarketConfirm.clear();
+        shopBulkPickerMode.clear();
         lastPlayerPos.clear();
         lastVillagerTrades.clear();
         lastHealCreditMs.clear();
@@ -2318,6 +2320,7 @@ public class ActivitiesManager {
 
             state.market = md;
             pendingMarketConfirm.clear();
+        shopBulkPickerMode.clear();
             state.save(statePath);
 
             if (announce && server != null) {
@@ -3414,35 +3417,41 @@ public class ActivitiesManager {
                 && fossilStruct.getFossilInventory().size() == 1
                 && !fossilStruct.getFossilInventory().get(0).method_7960();
 
-            // --- TEST 11: 4-Tab Ores & Blocks /shop (Galar Particle ON, NO Diamond/Netherite/Debris) + Surgical ZERO-Reset Bingo Quest Migration ---
+            // --- TEST 11: 6-Category EconomyShopGUI-Style /shop v2.0 (218 items, Bulk Buy x576, Galar Particle ON, NO Diamond/Netherite/Debris) + Surgical ZERO-Reset Bingo Quest Migration + In-Place GUI ---
             boolean okShopRegistry = true;
             boolean okNoForbiddenOres = true;
             boolean okHasGalar = false;
             ServerShopCatalog.ShopItem galarShopItem = null;
+            ServerShopCatalog.ShopItem stoneShopItem = null;
             for (ServerShopCatalog.ShopCategory cat : ServerShopCatalog.CATEGORIES) {
-                for (ServerShopCatalog.ShopItem si : cat.items()) {
-                    class_2960 rid = class_2960.method_12829(si.itemId());
-                    if (rid == null || !class_7923.field_41178.method_10250(rid)) {
-                        LOGGER.error("[CobbleverseActivities] Invalid Shop item ID: {}", si.itemId());
-                        okShopRegistry = false;
-                    }
-                    if (si.itemId().equals("minecraft:diamond")
-                        || si.itemId().equals("minecraft:netherite_ingot")
-                        || si.itemId().equals("minecraft:ancient_debris")
-                        || si.itemId().equals("minecraft:netherite_scrap")) {
-                        okNoForbiddenOres = false;
-                    }
-                    if (si.itemId().equals("legendarymonuments:galar_particle") && si.unitPrice() == 3_500L) {
-                        okHasGalar = true;
-                        galarShopItem = si;
-                    }
-                    if (si.itemId().equals("minecraft:emerald") && si.unitPrice() <= 400L) {
-                        okNoForbiddenOres = false; // anti-bank exploit guard
+                for (ServerShopCatalog.ShopPage pg : cat.pages()) {
+                    for (ServerShopCatalog.ShopItem si : pg.items()) {
+                        class_2960 rid = class_2960.method_12829(si.itemId());
+                        if (rid == null || !class_7923.field_41178.method_10250(rid)) {
+                            LOGGER.error("[CobbleverseActivities] Invalid Shop item ID: {}", si.itemId());
+                            okShopRegistry = false;
+                        }
+                        if (si.itemId().equals("minecraft:diamond")
+                            || si.itemId().equals("minecraft:netherite_ingot")
+                            || si.itemId().equals("minecraft:ancient_debris")
+                            || si.itemId().equals("minecraft:netherite_scrap")) {
+                            okNoForbiddenOres = false;
+                        }
+                        if (si.itemId().equals("legendarymonuments:galar_particle") && si.unitPrice() == 3_500L) {
+                            okHasGalar = true;
+                            galarShopItem = si;
+                        }
+                        if (si.itemId().equals("minecraft:stone")) {
+                            stoneShopItem = si;
+                        }
+                        if (si.itemId().equals("minecraft:emerald") && si.unitPrice() <= 400L) {
+                            okNoForbiddenOres = false; // anti-bank exploit guard
+                        }
                     }
                 }
             }
 
-            // Live purchase verification (poor reject + x1 + x16 + x64 exact deduction + full-inv safe mailbox)
+            // Live purchase verification (poor reject + x1 + x16 + x64 + bulk x576 exact deduction!)
             bot.method_31548().method_5448();
             state.playerMailboxes.remove(botId);
             if (bot instanceof fr.harmex.cobbledollars.common.utils.CobbleDollarsPlayer cdp) {
@@ -3457,10 +3466,12 @@ public class ActivitiesManager {
             boolean bought1 = galarShopItem != null && handleShopBuy(bot, galarShopItem, 1);
             boolean bought16 = galarShopItem != null && handleShopBuy(bot, galarShopItem, 16);
             boolean bought64 = galarShopItem != null && handleShopBuy(bot, galarShopItem, 64);
-            long expectedShopBal = 500_000L - (81L * 3_500L);
-            boolean okShopBuyExact = bought1 && bought16 && bought64
+            boolean bought576 = stoneShopItem != null && handleShopBuy(bot, stoneShopItem, 576);
+            long expectedShopBal = 500_000L - (81L * 3_500L) - (576L * stoneShopItem.unitPrice());
+            boolean okShopBuyExact = bought1 && bought16 && bought64 && bought576
                 && getBalance(bot).equals(BigInteger.valueOf(expectedShopBal))
-                && countItemInInv(bot, "legendarymonuments:galar_particle") == 81;
+                && countItemInInv(bot, "legendarymonuments:galar_particle") == 81
+                && countItemInInv(bot, "minecraft:stone") == 576;
 
             // Surgical in-place Bingo quest replacement test (MUST preserve ALL other tasks & player progress!)
             String keepDailyId0 = state.dailyQuests.get(0).id;
@@ -3504,25 +3515,32 @@ public class ActivitiesManager {
                 && pqMig.weeklyProgress[1] == 7 && !pqMig.weeklyClaimed[1]
                 && pqMig.weeklyClaimed[4] && pqMig.weeklyProgress[4] == state.weeklyQuests.get(4).goal;
 
-            // Verify IN-PLACE GUI refresh (ZERO screen reopen -> ZERO mouse cursor jump to center!)
+            // Verify IN-PLACE GUI refresh across Shop Hub -> Category -> Page 2 -> Bulk Picker -> Buy (ZERO cursor snap!)
             net.minecraft.class_1703 origMenu = bot.field_7512;
             boolean okInPlaceGui = false;
             try {
-                // Attach a real ReadOnlyHandler with screenKey="shop" (FakePlayer.openMenu is a no-op)
                 ServerChestMenu seedShop = new ServerChestMenu(uiText("Shop", GOLD), "shop");
                 net.minecraft.class_1707 shopH = seedShop.createHandlerForTest(1, bot.method_31548());
                 bot.field_7512 = shopH;
-                openShopMenu(bot, 0); // updates shopH in-place -> slot 10 = Galar Particle
-                boolean okTab0InPlace = (bot.field_7512 == shopH)
-                    && shopH.method_7611(10).method_7677().method_7909() == resolveItem("legendarymonuments:galar_particle", null);
-                openShopMenu(bot, 2); // switches to Tab 2 IN-PLACE -> slot 10 = Glass!
-                boolean okTab2InPlace = (bot.field_7512 == shopH)
+                openShopHub(bot);
+                boolean okHub = (bot.field_7512 == shopH)
+                    && shopH.method_7611(20).method_7677().method_7909() == resolveItem("legendarymonuments:galar_particle", null);
+                openShopCategory(bot, 4, 0); // Glass page 1 -> slot 10 = minecraft:glass
+                boolean okCatPage0 = (bot.field_7512 == shopH)
                     && shopH.method_7611(10).method_7677().method_7909() == resolveItem("minecraft:glass", null);
-                // Click slot 10 directly through ReadOnlyHandler -> buys 1x Glass & keeps SAME handler!
-                int glassBefore = countItemInInv(bot, "minecraft:glass");
+                openShopCategory(bot, 4, 1); // Wool page 2 -> slot 10 = minecraft:white_wool
+                boolean okCatPage1 = (bot.field_7512 == shopH)
+                    && shopH.method_7611(10).method_7677().method_7909() == resolveItem("minecraft:white_wool", null);
+                // Click slot 10 directly through ReadOnlyHandler -> buys 1x White Wool & keeps SAME handler!
+                int woolBefore = countItemInInv(bot, "minecraft:white_wool");
                 shopH.method_7593(10, 0, net.minecraft.class_1713.field_7790, bot);
                 boolean okClickBuyInPlace = (bot.field_7512 == shopH)
-                    && countItemInInv(bot, "minecraft:glass") == glassBefore + 1;
+                    && countItemInInv(bot, "minecraft:white_wool") == woolBefore + 1;
+                // Open Bulk Picker in-place & click +8 button (slot 20)
+                openShopBulkPicker(bot, 4, 1, ServerShopCatalog.CATEGORIES.get(4).pages().get(1).items().get(0));
+                shopH.method_7593(20, 0, net.minecraft.class_1713.field_7790, bot);
+                boolean okBulkInPlace = (bot.field_7512 == shopH)
+                    && countItemInInv(bot, "minecraft:white_wool") == woolBefore + 9;
 
                 // Same in-place check for Quests (Daily -> Weekly)
                 ServerChestMenu seedQ = new ServerChestMenu(uiText("Quests", GOLD), "quests");
@@ -3533,7 +3551,7 @@ public class ActivitiesManager {
                 boolean okQuestInPlace = (bot.field_7512 == questH)
                     && questH.method_7611(1).method_7677().method_7909() == resolveItem("minecraft:nether_star", null);
 
-                okInPlaceGui = okTab0InPlace && okTab2InPlace && okClickBuyInPlace && okQuestInPlace;
+                okInPlaceGui = okHub && okCatPage0 && okCatPage1 && okClickBuyInPlace && okBulkInPlace && okQuestInPlace;
             } finally {
                 bot.field_7512 = origMenu;
             }
@@ -3589,41 +3607,297 @@ public class ActivitiesManager {
         return count;
     }
 
-    // ==================== 4-TAB SERVER ORES & BUILDING BLOCKS SHOP (/shop, /cuahang) ====================
+    // ==================== ECONOMYSHOPGUI / SHOPGUI+ STYLE /shop v2.0 (6-CAT HUB + MULTI-PAGE + BULK x576) ====================
 
-    public void openShopMenu(class_3222 player, int tabIndex) {
-        int safeTab = Math.max(0, Math.min(ServerShopCatalog.CATEGORIES.size() - 1, tabIndex));
-        ServerShopCatalog.ShopCategory cat = ServerShopCatalog.CATEGORIES.get(safeTab);
+    private static final int[] SHOP_HUB_SLOTS = new int[]{20, 22, 24, 29, 31, 33};
+    private static final int[] SHOP_BULK_QTYS = new int[]{1, 8, 16, 32, 64, 320, 576};
+    private static final String[] SHOP_BULK_PANES = new String[]{
+        "minecraft:lime_stained_glass_pane",
+        "minecraft:lime_stained_glass_pane",
+        "minecraft:light_blue_stained_glass_pane",
+        "minecraft:light_blue_stained_glass_pane",
+        "minecraft:yellow_stained_glass_pane",
+        "minecraft:orange_stained_glass_pane",
+        "minecraft:magenta_stained_glass_pane"
+    };
+    private static final String SHOP_DIVIDER = "▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬";
+
+    public void openShopHub(class_3222 player) {
         String pid = player.method_5667().toString();
         BigInteger bal = getBalance(player);
+        boolean bulkMode = shopBulkPickerMode.contains(player.method_5667());
 
-        ServerChestMenu menu = new ServerChestMenu(uiText("🛒 CỬA HÀNG QUẶNG & BLOCK — COBBLEVERSE", GOLD, BOLD), "shop");
+        ServerChestMenu menu = new ServerChestMenu(uiText("🛒 CỬA HÀNG COBBLEVERSE — QUẶNG & XÂY DỰNG", GOLD, BOLD), "shop");
         menu.fillBackground(makeIcon("minecraft:gray_stained_glass_pane", 1, uiText(" ", GRAY), null, false));
         for (int s = 0; s < 9; s++) {
             menu.setSlot(s, makeIcon("minecraft:black_stained_glass_pane", 1, uiText(" ", GRAY), null, false), null);
         }
-
-        // Row 0: 4 Category Tabs (slots 0..3) + Wallet Info (slot 4) + Mailbox shortcut (slot 8)
-        for (int t = 0; t < ServerShopCatalog.CATEGORIES.size(); t++) {
-            final int fTab = t;
-            ServerShopCatalog.ShopCategory c = ServerShopCatalog.CATEGORIES.get(t);
-            boolean active = (t == safeTab);
-            menu.setSlot(t, makeIcon(c.iconId(), 1,
-                uiText((active ? "▶ " : "") + c.shortLabel() + " (" + c.items().size() + ")", active ? GREEN : YELLOW, BOLD),
-                List.of(
-                    uiText("Tổng cộng " + c.items().size() + " vật phẩm trong mục này.", GRAY),
-                    active ? uiText("✔ Đang mở danh mục này", DARK_GREEN) : uiText("▶ CLICK ĐỂ CHUYỂN DANH MỤC", AQUA, BOLD)
-                ), active), (p, s, b, a) -> openShopMenu(p, fTab));
+        for (int row = 1; row <= 4; row++) {
+            menu.setSlot(row * 9, makeIcon("minecraft:black_stained_glass_pane", 1, uiText(" ", GRAY), null, false), null);
+            menu.setSlot(row * 9 + 8, makeIcon("minecraft:black_stained_glass_pane", 1, uiText(" ", GRAY), null, false), null);
+        }
+        // Subtle cyan accents on the 4 inner corners
+        for (int corner : new int[]{10, 16, 37, 43}) {
+            menu.setSlot(corner, makeIcon("minecraft:cyan_stained_glass_pane", 1, uiText("✦", AQUA), null, false), null);
         }
 
-        menu.setSlot(4, makeIcon(ITEM_KOBAN, 1, uiText("💰 CỬA HÀNG QUẶNG & BLOCK (/shop)", GOLD, BOLD), List.of(
-            uiText("Ví hiện có: " + fmtNum(bal) + " CobbleDollars", YELLOW, BOLD),
-            uiText(" ", GRAY),
-            uiText("• Click Trái: Mua ×1 cái", GREEN),
-            uiText("• Shift + Click Trái: Mua ×16 cái", AQUA),
-            uiText("• Click Phải: Mua nguyên stack ×64", GOLD),
-            uiText("✔ Túi đầy tự cất an toàn vào Hòm Thư!", GRAY)
+        // Row 0: Center Shop Overview + Mode Toggle + Mailbox
+        menu.setSlot(4, makeIcon(ITEM_KOBAN, 1, uiText("✦ SẢNH CỬA HÀNG COBBLEVERSE ✦", GOLD, BOLD), List.of(
+            uiText(SHOP_DIVIDER, DARK_GRAY),
+            uiText("Ví hiện có: ", GRAY).method_10852(uiText(fmtNum(bal) + " CobbleDollars", YELLOW, BOLD)),
+            uiText("Kho hàng: ", GRAY).method_10852(uiText(ServerShopCatalog.totalItemCount() + " vật phẩm • " + ServerShopCatalog.CATEGORIES.size() + " danh mục", AQUA)),
+            uiText("Chế độ mua: ", GRAY).method_10852(bulkMode ? uiText("🧮 Chọn SLL (×1 → ×576)", LIGHT_PURPLE, BOLD) : uiText("⚡ Mua Nhanh (×1 / ×16 / ×64)", GREEN, BOLD)),
+            uiText(SHOP_DIVIDER, DARK_GRAY),
+            uiText("✔ Cập nhật tại chỗ — KHÔNG giật chuột!", GREEN),
+            uiText("✔ Túi đầy tự cất an toàn vào Hòm Thư!", WHITE)
         ), true), null);
+
+        putShopModeToggleAndMailbox(menu, player, pid, () -> openShopHub(player));
+
+        // 6 Symmetrical Category Cards (Row 2: 20, 22, 24 | Row 3: 29, 31, 33)
+        for (int i = 0; i < ServerShopCatalog.CATEGORIES.size() && i < SHOP_HUB_SLOTS.length; i++) {
+            final int catIdx = i;
+            ServerShopCatalog.ShopCategory c = ServerShopCatalog.CATEGORIES.get(i);
+            List<class_2561> lore = new ArrayList<>();
+            lore.add(uiText(SHOP_DIVIDER, DARK_GRAY));
+            for (String line : c.summaryLines()) {
+                lore.add(uiText("• " + line, WHITE));
+            }
+            lore.add(uiText(SHOP_DIVIDER, DARK_GRAY));
+            lore.add(uiText("Số lượng: ", GRAY).method_10852(uiText(c.itemCount() + " vật phẩm (" + c.pages().size() + " trang)", AQUA, BOLD)));
+            lore.add(uiText("Tầm giá: ", GRAY).method_10852(uiText(c.priceRangeLabel(), YELLOW, BOLD)));
+            lore.add(uiText(" ", GRAY));
+            lore.add(uiText("▶ CLICK ĐỂ MỞ DANH MỤC", GREEN, BOLD));
+
+            menu.setSlot(SHOP_HUB_SLOTS[i], makeIcon(c.iconId(), 1, uiText(c.displayName(), GOLD, BOLD), lore, c.glowingIcon()),
+                (p, s, b, a) -> openShopCategory(p, catIdx, 0));
+        }
+
+        addNavigationBar(menu, 3);
+        menu.open(player);
+    }
+
+    public void openShopCategory(class_3222 player, int catIndex, int pageIndex) {
+        int safeCat = Math.max(0, Math.min(ServerShopCatalog.CATEGORIES.size() - 1, catIndex));
+        ServerShopCatalog.ShopCategory cat = ServerShopCatalog.CATEGORIES.get(safeCat);
+        int totalPages = cat.pages().size();
+        int safePage = Math.max(0, Math.min(totalPages - 1, pageIndex));
+        ServerShopCatalog.ShopPage page = cat.pages().get(safePage);
+
+        String pid = player.method_5667().toString();
+        BigInteger bal = getBalance(player);
+        boolean bulkMode = shopBulkPickerMode.contains(player.method_5667());
+
+        ServerChestMenu menu = new ServerChestMenu(uiText("🛒 CỬA HÀNG COBBLEVERSE — QUẶNG & XÂY DỰNG", GOLD, BOLD), "shop");
+        menu.fillBackground(makeIcon("minecraft:gray_stained_glass_pane", 1, uiText(" ", GRAY), null, false));
+        for (int s = 0; s < 9; s++) {
+            menu.setSlot(s, makeIcon("minecraft:black_stained_glass_pane", 1, uiText(" ", GRAY), null, false), null);
+        }
+        // Category-themed colored side frame (col 0 & col 8 on rows 1..4)
+        for (int row = 1; row <= 4; row++) {
+            menu.setSlot(row * 9, makeIcon(cat.borderPaneId(), 1, uiText(" ", GRAY), null, false), null);
+            menu.setSlot(row * 9 + 8, makeIcon(cat.borderPaneId(), 1, uiText(" ", GRAY), null, false), null);
+        }
+
+        // Row 0: Back to Hub (0) | Prev Page (2) | Category & Page Header (4) | Next Page (6) | Mode Toggle (7) | Mailbox (8)
+        menu.setSlot(0, makeIcon("minecraft:arrow", 1, uiText("⬅ VỀ SẢNH DANH MỤC", YELLOW, BOLD), List.of(
+            uiText("Quay lại 6 danh mục chính của Cửa Hàng.", GRAY),
+            uiText("▶ CLICK ĐỂ QUAY LẠI", GREEN)
+        ), false), (p, s, b, a) -> openShopHub(p));
+
+        if (safePage > 0) {
+            final int prevP = safePage - 1;
+            menu.setSlot(2, makeIcon("minecraft:spectral_arrow", 1, uiText("◀ TRANG TRƯỚC (" + (prevP + 1) + "/" + totalPages + ")", AQUA, BOLD), List.of(
+                uiText(cat.pages().get(prevP).pageTitle(), WHITE),
+                uiText("▶ CLICK ĐỂ LÙI TRANG", GREEN)
+            ), true), (p, s, b, a) -> openShopCategory(p, safeCat, prevP));
+        }
+
+        menu.setSlot(4, makeIcon(cat.iconId(), Math.max(1, safePage + 1),
+            uiText(cat.displayName() + " [" + (safePage + 1) + "/" + totalPages + "]", GOLD, BOLD),
+            List.of(
+                uiText(page.pageTitle(), AQUA),
+                uiText(SHOP_DIVIDER, DARK_GRAY),
+                uiText("Ví hiện có: ", GRAY).method_10852(uiText(fmtNum(bal) + " CobbleDollars", YELLOW, BOLD)),
+                uiText("Chế độ: ", GRAY).method_10852(bulkMode ? uiText("🧮 Chọn SLL (×1 → ×576)", LIGHT_PURPLE, BOLD) : uiText("⚡ Mua Nhanh (×1 / ×16 / ×64)", GREEN, BOLD)),
+                uiText(SHOP_DIVIDER, DARK_GRAY),
+                uiText("Mẹo: Nhấn phím Q hoặc nút giữa chuột trên", DARK_GRAY),
+                uiText("bất kỳ vật phẩm nào để mở nhanh bảng Mua SLL!", GRAY)
+            ), true), null);
+
+        if (safePage < totalPages - 1) {
+            final int nextP = safePage + 1;
+            menu.setSlot(6, makeIcon("minecraft:spectral_arrow", 1, uiText("TRANG SAU (" + (nextP + 1) + "/" + totalPages + ") ▶", AQUA, BOLD), List.of(
+                uiText(cat.pages().get(nextP).pageTitle(), WHITE),
+                uiText("▶ CLICK ĐỂ SANG TRANG", GREEN)
+            ), true), (p, s, b, a) -> openShopCategory(p, safeCat, nextP));
+        }
+
+        putShopModeToggleAndMailbox(menu, player, pid, () -> openShopCategory(player, safeCat, safePage));
+
+        // Rows 1..4: Clean 4x7 framed showcase (28 slots: 10..16, 19..25, 28..34, 37..43)
+        List<ServerShopCatalog.ShopItem> items = page.items();
+        for (int i = 0; i < items.size() && i < 28; i++) {
+            int row = 1 + (i / 7);
+            int col = 1 + (i % 7);
+            putShopItemSlotV2(menu, player, row * 9 + col, items.get(i), bal, safeCat, safePage, bulkMode);
+        }
+
+        addNavigationBar(menu, 3);
+        menu.open(player);
+    }
+
+    private void putShopItemSlotV2(
+        ServerChestMenu menu,
+        class_3222 player,
+        int slot,
+        ServerShopCatalog.ShopItem si,
+        BigInteger bal,
+        int catIdx,
+        int pageIdx,
+        boolean bulkMode
+    ) {
+        long p1 = si.unitPrice();
+        long p16 = p1 * 16L;
+        long p64 = p1 * 64L;
+        boolean can1 = bal.compareTo(BigInteger.valueOf(p1)) >= 0;
+        boolean can16 = bal.compareTo(BigInteger.valueOf(p16)) >= 0;
+        boolean can64 = bal.compareTo(BigInteger.valueOf(p64)) >= 0;
+        int owned = countItemInInv(player, si.itemId());
+
+        List<class_2561> lore = new ArrayList<>();
+        if (si.note() != null && !si.note().isEmpty()) {
+            lore.add(uiText(si.note(), GRAY));
+        }
+        lore.add(uiText(SHOP_DIVIDER, DARK_GRAY));
+        lore.add(uiText("• Giá lẻ (×1): ", GRAY).method_10852(uiText(fmtNum(p1) + " CD", can1 ? GREEN : RED, BOLD)));
+        lore.add(uiText("• 1 Stack (×64): ", GRAY).method_10852(uiText(fmtNum(p64) + " CD", can64 ? GOLD : RED, BOLD)));
+        lore.add(uiText("• Trong túi hiện có: ", GRAY).method_10852(uiText(fmtNum(owned) + " cái", WHITE)));
+        lore.add(uiText(SHOP_DIVIDER, DARK_GRAY));
+        if (bulkMode) {
+            lore.add(uiText("▸ CLICK BẤT KỲ: Mở bảng Chọn SLL (×1 → ×576)!", LIGHT_PURPLE, BOLD));
+        } else {
+            lore.add(uiText("▸ Click Trái: ", GREEN).method_10852(uiText("Mua ×1 (" + fmtNum(p1) + " CD)", can1 ? WHITE : RED)));
+            lore.add(uiText("▸ Shift + Trái: ", AQUA).method_10852(uiText("Mua ×16 (" + fmtNum(p16) + " CD)", can16 ? WHITE : RED)));
+            lore.add(uiText("▸ Click Phải: ", GOLD).method_10852(uiText("Mua ×64 (" + fmtNum(p64) + " CD)", can64 ? WHITE : RED)));
+            lore.add(uiText("▸ Phím Q / Nút Giữa: ", LIGHT_PURPLE).method_10852(uiText("Mua SLL tới 9 Stack!", WHITE)));
+        }
+
+        menu.setSlot(slot, makeIcon(si.itemId(), 1, uiText("✦ " + si.displayName(), AQUA, BOLD), lore, false),
+            (p, s, btn, actionType) -> {
+                boolean openBulk = bulkMode
+                    || actionType == net.minecraft.class_1713.field_7795 // THROW (Q)
+                    || actionType == net.minecraft.class_1713.field_7796; // CLONE (Middle Click)
+                if (openBulk) {
+                    openShopBulkPicker(p, catIdx, pageIdx, si);
+                    return;
+                }
+                int qty = (actionType == net.minecraft.class_1713.field_7794) ? 16 : (btn == 1 ? 64 : 1);
+                handleShopBuy(p, si, qty);
+                openShopCategory(p, catIdx, pageIdx);
+            });
+    }
+
+    public void openShopBulkPicker(class_3222 player, int catIndex, int pageIndex, ServerShopCatalog.ShopItem si) {
+        String pid = player.method_5667().toString();
+        BigInteger bal = getBalance(player);
+        int owned = countItemInInv(player, si.itemId());
+        ServerShopCatalog.ShopCategory cat = ServerShopCatalog.CATEGORIES.get(
+            Math.max(0, Math.min(ServerShopCatalog.CATEGORIES.size() - 1, catIndex))
+        );
+
+        ServerChestMenu menu = new ServerChestMenu(uiText("🛒 CỬA HÀNG COBBLEVERSE — QUẶNG & XÂY DỰNG", GOLD, BOLD), "shop");
+        menu.fillBackground(makeIcon("minecraft:gray_stained_glass_pane", 1, uiText(" ", GRAY), null, false));
+        for (int s = 0; s < 9; s++) {
+            menu.setSlot(s, makeIcon("minecraft:black_stained_glass_pane", 1, uiText(" ", GRAY), null, false), null);
+        }
+        for (int row = 1; row <= 4; row++) {
+            menu.setSlot(row * 9, makeIcon(cat.borderPaneId(), 1, uiText(" ", GRAY), null, false), null);
+            menu.setSlot(row * 9 + 8, makeIcon(cat.borderPaneId(), 1, uiText(" ", GRAY), null, false), null);
+        }
+
+        menu.setSlot(0, makeIcon("minecraft:arrow", 1, uiText("⬅ QUAY LẠI DANH MỤC", YELLOW, BOLD), List.of(
+            uiText("Quay lại " + cat.displayName(), GRAY),
+            uiText("▶ CLICK ĐỂ QUAY LẠI", GREEN)
+        ), false), (p, s, b, a) -> openShopCategory(p, catIndex, pageIndex));
+
+        menu.setSlot(4, makeIcon(ITEM_KOBAN, 1, uiText("🧮 BẢNG MUA SỐ LƯỢNG LỚN (SLL)", LIGHT_PURPLE, BOLD), List.of(
+            uiText("Ví hiện có: ", GRAY).method_10852(uiText(fmtNum(bal) + " CobbleDollars", YELLOW, BOLD)),
+            uiText("Bấm chọn gói số lượng bên dưới — KHÔNG giật chuột!", GREEN)
+        ), true), null);
+
+        putShopModeToggleAndMailbox(menu, player, pid, () -> openShopBulkPicker(player, catIndex, pageIndex, si));
+
+        // Center Featured Item (slot 13)
+        menu.setSlot(13, makeIcon(si.itemId(), 1, uiText("✦ " + si.displayName(), GOLD, BOLD), List.of(
+            uiText(si.note() == null ? "" : si.note(), GRAY),
+            uiText(SHOP_DIVIDER, DARK_GRAY),
+            uiText("• Giá đơn vị: ", GRAY).method_10852(uiText(fmtNum(si.unitPrice()) + " CD / 1 cái", YELLOW, BOLD)),
+            uiText("• Đang có trong túi: ", GRAY).method_10852(uiText(fmtNum(owned) + " cái", AQUA, BOLD)),
+            uiText("• Ví hiện tại: ", GRAY).method_10852(uiText(fmtNum(bal) + " CD", GREEN, BOLD))
+        ), true), null);
+
+        // Row 3 (slots 28..34): 7 Bulk Buy Buttons (x1, x8, x16, x32, x64, x320, x576!) — also put at Row 2 (19..25) for instant reach!
+        for (int i = 0; i < SHOP_BULK_QTYS.length; i++) {
+            final int qty = SHOP_BULK_QTYS[i];
+            long cost = si.unitPrice() * (long) qty;
+            boolean canAfford = bal.compareTo(BigInteger.valueOf(cost)) >= 0;
+            String label = qty >= 64
+                ? ("MUA ×" + qty + " (" + (qty / 64) + " STACK)")
+                : ("MUA ×" + qty + " CÁI");
+            String pane = canAfford ? SHOP_BULK_PANES[i] : "minecraft:red_stained_glass_pane";
+            int iconCount = qty <= 64 ? qty : (qty / 64);
+
+            List<class_2561> bLore = new ArrayList<>();
+            bLore.add(uiText(SHOP_DIVIDER, DARK_GRAY));
+            bLore.add(uiText("• Vật phẩm: ", GRAY).method_10852(uiText(qty + "× " + si.displayName(), WHITE)));
+            bLore.add(uiText("• Tổng tiền: ", GRAY).method_10852(uiText(fmtNum(cost) + " CD", canAfford ? GOLD : RED, BOLD)));
+            if (canAfford) {
+                BigInteger after = bal.subtract(BigInteger.valueOf(cost));
+                bLore.add(uiText("• Số dư còn lại: ", GRAY).method_10852(uiText(fmtNum(after) + " CD", GREEN)));
+                bLore.add(uiText(SHOP_DIVIDER, DARK_GRAY));
+                bLore.add(uiText("▶ CLICK ĐỂ MUA NGAY!", GREEN, BOLD));
+            } else {
+                bLore.add(uiText(SHOP_DIVIDER, DARK_GRAY));
+                bLore.add(uiText("✖ Không đủ CobbleDollars!", RED, BOLD));
+            }
+
+            menu.setSlot(19 + i, makeIcon(pane, Math.max(1, Math.min(64, iconCount)),
+                uiText((qty >= 320 ? "★ " : "+ ") + label, canAfford ? (qty >= 320 ? GOLD : GREEN) : RED, BOLD),
+                bLore, canAfford && qty >= 320),
+                (p, s, b, a) -> {
+                    handleShopBuy(p, si, qty);
+                    openShopBulkPicker(p, catIndex, pageIndex, si);
+                });
+        }
+
+        // Bottom back shortcut at slot 40
+        menu.setSlot(40, makeIcon("minecraft:barrier", 1, uiText("⬅ Đóng & Quay Lại " + cat.displayName(), RED, BOLD), List.of(
+            uiText("Trở về danh sách vật phẩm đang xem.", GRAY)
+        ), false), (p, s, b, a) -> openShopCategory(p, catIndex, pageIndex));
+
+        addNavigationBar(menu, 3);
+        menu.open(player);
+    }
+
+    private void putShopModeToggleAndMailbox(ServerChestMenu menu, class_3222 player, String pid, Runnable reopen) {
+        boolean bulkMode = shopBulkPickerMode.contains(player.method_5667());
+        menu.setSlot(7, makeIcon(bulkMode ? "minecraft:crafting_table" : "minecraft:lightning_rod", 1,
+            bulkMode ? uiText("🧮 CHẾ ĐỘ: CHỌN SLL (×1→×576)", LIGHT_PURPLE, BOLD) : uiText("⚡ CHẾ ĐỘ: MUA NHANH", GREEN, BOLD),
+            List.of(
+                uiText(SHOP_DIVIDER, DARK_GRAY),
+                bulkMode
+                    ? uiText("Đang bật: Click món đồ mở bảng Chọn SLL!", AQUA)
+                    : uiText("Đang bật: Trái ×1 | Shift ×16 | Phải ×64", YELLOW),
+                uiText(" ", GRAY),
+                uiText("▶ CLICK ĐỂ ĐỔI CHẾ ĐỘ MUA", WHITE, BOLD)
+            ), bulkMode), (p, s, b, a) -> {
+            if (!shopBulkPickerMode.remove(p.method_5667())) {
+                shopBulkPickerMode.add(p.method_5667());
+            }
+            p.method_17356(class_3417.field_14709, class_3419.field_15248, 0.7f, 1.4f);
+            reopen.run();
+        });
 
         ActivitiesState.PlayerMailbox mail = state.playerMailboxes.get(pid);
         boolean hasMail = (mail != null && !mail.isEmpty());
@@ -3631,62 +3905,16 @@ public class ActivitiesManager {
             hasMail ? uiText("📬 HÒM THƯ QUÀ (CÓ ĐỒ!)", GREEN, BOLD) : uiText("📬 HÒM THƯ QUÀ (Trống)", GRAY),
             List.of(
                 hasMail ? uiText("Đang có " + mail.totalItemStacks() + " vật phẩm chờ rút!", YELLOW)
-                    : uiText("Đồ mua bị dư khi túi đầy sẽ cất tại đây.", GRAY),
+                    : uiText("Đồ mua dư khi đầy túi sẽ cất an toàn tại đây.", GRAY),
                 uiText("▶ CLICK ĐỂ RÚT ĐỒ VỀ TÚI", AQUA)
             ), hasMail), (p, s, b, a) -> {
             claimMailbox(p);
-            openShopMenu(p, safeTab);
+            reopen.run();
         });
-
-        // Rows 1-4 (slots 9..44): Layout centered 4x7 (28 slots) for <= 28 items, or full 4x9 (36 slots) for 29..36 items!
-        List<ServerShopCatalog.ShopItem> items = cat.items();
-        if (items.size() <= 28) {
-            for (int row = 1; row <= 4; row++) {
-                menu.setSlot(row * 9 + 0, makeIcon(cat.borderPaneId(), 1, uiText(" ", GRAY), null, false), null);
-                menu.setSlot(row * 9 + 8, makeIcon(cat.borderPaneId(), 1, uiText(" ", GRAY), null, false), null);
-            }
-            for (int i = 0; i < items.size(); i++) {
-                int row = 1 + (i / 7);
-                int col = 1 + (i % 7);
-                putShopItemSlot(menu, row * 9 + col, items.get(i), bal, safeTab);
-            }
-        } else {
-            for (int i = 0; i < items.size() && i < 36; i++) {
-                putShopItemSlot(menu, 9 + i, items.get(i), bal, safeTab);
-            }
-        }
-
-        addNavigationBar(menu, 3);
-        menu.open(player);
-    }
-
-    private void putShopItemSlot(ServerChestMenu menu, int slot, ServerShopCatalog.ShopItem si, BigInteger bal, int currentTab) {
-        long p1 = si.unitPrice();
-        long p16 = p1 * 16L;
-        long p64 = p1 * 64L;
-        boolean canAfford1 = bal.compareTo(BigInteger.valueOf(p1)) >= 0;
-
-        List<class_2561> lore = new ArrayList<>();
-        if (si.note() != null && !si.note().isEmpty()) {
-            lore.add(uiText(si.note(), GRAY));
-            lore.add(uiText(" ", GRAY));
-        }
-        lore.add(uiText("• Click Trái (×1): ", WHITE).method_10852(uiText(fmtNum(p1) + " CD", canAfford1 ? GREEN : RED, BOLD)));
-        lore.add(uiText("• Shift + Trái (×16): ", WHITE).method_10852(uiText(fmtNum(p16) + " CD", bal.compareTo(BigInteger.valueOf(p16)) >= 0 ? AQUA : RED)));
-        lore.add(uiText("• Click Phải (×64): ", WHITE).method_10852(uiText(fmtNum(p64) + " CD", bal.compareTo(BigInteger.valueOf(p64)) >= 0 ? GOLD : RED)));
-        lore.add(uiText(" ", GRAY));
-        lore.add(canAfford1 ? uiText("▶ Bấm để mua ngay bằng CobbleDollars!", YELLOW) : uiText("✖ Không đủ CobbleDollars!", RED));
-
-        menu.setSlot(slot, makeIcon(si.itemId(), 1, uiText("✦ " + si.displayName(), AQUA, BOLD), lore, false),
-            (p, s, btn, actionType) -> {
-                int qty = (actionType == net.minecraft.class_1713.field_7794) ? 16 : (btn == 1 ? 64 : 1);
-                handleShopBuy(p, si, qty);
-                openShopMenu(p, currentTab);
-            });
     }
 
     public boolean handleShopBuy(class_3222 player, ServerShopCatalog.ShopItem si, int qty) {
-        if (player == null || si == null || qty <= 0 || qty > 64) return false;
+        if (player == null || si == null || qty <= 0 || qty > 576) return false;
         long totalCost = si.unitPrice() * (long) qty;
         BigInteger bal = getBalance(player);
         if (bal.compareTo(BigInteger.valueOf(totalCost)) < 0) {
@@ -3793,14 +4021,14 @@ public class ActivitiesManager {
             uiText("▶ CLICK ĐỂ VÀO CHỢ TRỜI (/chotroi)", GREEN, BOLD)
         ), marketAvailable > 0), (p, s, b, a) -> openMarketMenu(p));
 
-        menu.setSlot(25, makeIcon("legendarymonuments:galar_particle", 1, uiText("🛒 CỬA HÀNG QUẶNG & BLOCK", AQUA, BOLD), List.of(
-            uiText("Mua bằng CobbleDollars (" + ServerShopCatalog.totalItemCount() + " vật phẩm, 4 mục)!", YELLOW),
-            uiText("• Quặng & Khoáng Sản (có Galar Particle & Tumblestone)", WHITE),
-            uiText("• Gỗ, Đá, Bê Tông 16 màu, Kính, Đèn & Cây Cỏ", WHITE),
-            uiText("Click ×1 | Shift+Click ×16 | Click Phải ×64", GRAY),
+        menu.setSlot(25, makeIcon("legendarymonuments:galar_particle", 1, uiText("🛒 CỬA HÀNG QUẶNG & XÂY DỰNG", AQUA, BOLD), List.of(
+            uiText("Mua bằng CobbleDollars (" + ServerShopCatalog.totalItemCount() + " vật phẩm, 6 mục)!", YELLOW),
+            uiText("• Quặng (Galar Particle), Gỗ, Đá 1.21, Đồng Sáp", WHITE),
+            uiText("• Full 16 màu Bê Tông, Đất Nung, Kính, Len, Dye & Đèn", WHITE),
+            uiText("Hỗ trợ Mua Nhanh & Bảng Chọn SLL tới 9 Stack!", GRAY),
             uiText(" ", GRAY),
-            uiText("▶ CLICK ĐỂ MỞ CỬA HÀNG (/shop)", GREEN, BOLD)
-        ), true), (p, s, b, a) -> openShopMenu(p, 0));
+            uiText("▶ CLICK ĐỂ MỞ SẢNH CỬA HÀNG (/shop)", GREEN, BOLD)
+        ), true), (p, s, b, a) -> openShopHub(p));
 
         // Row 3: Airdrop + World Boss + Mailbox + Quick Server Guide (4 balanced slots: 28, 30, 32, 34)
         List<class_2561> dropLore = new ArrayList<>();
@@ -3929,8 +4157,8 @@ public class ActivitiesManager {
 
         menu.setSlot(51, makeIcon("legendarymonuments:galar_particle", 1,
             uiText((activeTab == 3 ? "▶ " : "") + "🛒 CỬA HÀNG (/shop)", activeTab == 3 ? GREEN : AQUA, BOLD),
-            List.of(uiText("Quặng (Galar Particle) & Block xây dựng", GRAY), uiText("Click để mở!", WHITE)),
-            activeTab == 3), (p, s, b, a) -> openShopMenu(p, 0));
+            List.of(uiText("6 danh mục • " + ServerShopCatalog.totalItemCount() + " vật phẩm (Mua SLL tới 9 Stack)", GRAY), uiText("Click để mở!", WHITE)),
+            activeTab == 3), (p, s, b, a) -> openShopHub(p));
 
         List<class_2561> dropLore = new ArrayList<>();
         if (state.activeAirdrop != null) {
