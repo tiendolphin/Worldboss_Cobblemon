@@ -236,7 +236,7 @@ public class ActivitiesManager {
         }
 
         state.save(statePath);
-        LOGGER.info("[CobbleverseActivities] Ready (v1.7.1)! Daily={}/{}, Weekly={}/{}, Milestones=5/10/15(x1/x2/x4, DailyChipMaster=0/1/1), Reset={} ({}), Bingo={}, MarketSlots={}, ShopCats={}, ShopItems={}, InPlaceGUI=ON, ZeroHitchDeltaSync=ON, ColoredAnvil+/doiten=ON, FossilNbtFix=ON, NextAirdrop={}m",
+        LOGGER.info("[CobbleverseActivities] Ready (v1.7.2)! Daily={}/{}, Weekly={}/{}, Milestones=5/10/15(x1/x2/x4, DailyChipMaster=0/1/1), Reset={} ({}), Bingo={}, MarketSlots={}, ShopCats={}, ShopItems={}, InPlaceGUI=ON, ZeroHitchDeltaSync=ON, ColoredAnvil+/doiten=ON, FossilNbtFix=ON, NextAirdrop={}m",
             state.dailyQuests.size(), QuestCatalog.DAILY_POOL.size(),
             state.weeklyQuests.size(), QuestCatalog.WEEKLY_POOL.size(),
             String.format("%02d:00", config.dailyResetHour), config.resetTimeZone,
@@ -4110,15 +4110,13 @@ public class ActivitiesManager {
             openHubMenu(p);
         });
 
-        menu.setSlot(34, makeIcon("minecraft:compass", 1, uiText("📖 MẸO & TIỆN ÍCH SERVER", AQUA, BOLD), List.of(
-            uiText("• Đánh Boss: Bấm R hoặc /wb fight (Shift+R thả thú cưỡi)", WHITE),
-            uiText("• Cửa Hàng Quặng & Block: /shop (hoặc /cuahang)", YELLOW),
-            uiText("• Táo Vàng Phù Phép: 8 Khối Vàng + 1 Táo", GOLD),
-            uiText("• Waystones: Đặt xong tự chia sẻ toàn server", AQUA),
-            uiText("• Đổi Skin: /skin set <tên_nick>", GREEN),
-            uiText("• Đổi Tên Đồ Có Màu: gõ & / &#RRGGBB trong Đe hoặc /doiten", LIGHT_PURPLE),
-            uiText("• La bàn tìm Công trình / Biome: Explorer's & Nature's", AQUA)
-        ), false), null);
+        List<class_2561> tipLore = new ArrayList<>();
+        List<String> rawTips = (config.menuTips != null && !config.menuTips.isEmpty())
+            ? config.menuTips : ActivitiesConfig.defaultMenuTips();
+        for (String line : rawTips) {
+            tipLore.add(ColorTextParser.parse(line == null ? "" : line));
+        }
+        menu.setSlot(34, makeIcon("minecraft:knowledge_book", 1, uiText("📖 MẸO & TIỆN ÍCH SERVER", AQUA, BOLD), tipLore, false), null);
 
         // Row 5: Admin Quick Controls (ONLY visible to OP level >= 2!)
         if (player.method_5687(2)) {

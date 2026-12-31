@@ -10,6 +10,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
 
 public class ActivitiesConfig {
     private static final Logger LOGGER = LoggerFactory.getLogger("CobbleverseActivities");
@@ -114,6 +116,20 @@ public class ActivitiesConfig {
     public double airdropFirstLooterMasterBallChance = 0.30;
     public double airdropFirstLooterGoldBottleCapChance = 0.30;
 
+    // ==================== 5. HUB /menu TIPS (HOT-RELOADABLE VIA /activities reload) ====================
+    public List<String> menuTips = defaultMenuTips();
+
+    public static List<String> defaultMenuTips() {
+        return new ArrayList<>(List.of(
+            "&f• Đánh Boss: Bấm R hoặc /wb fight (Shift+R thả thú cưỡi)",
+            "&e• Cửa Hàng Quặng & Block: /shop (hoặc /cuahang)",
+            "&6• Táo Vàng Phù Phép: 8 Khối Vàng + 1 Táo",
+            "&b• Waystones: Đặt xong tự chia sẻ toàn server",
+            "&a• Đổi Skin: /skin set <tên_nick>",
+            "&d• Đổi Tên Đồ Có Màu: gõ && / &&#RRGGBB trong Đe hoặc /doiten"
+        ));
+    }
+
     public static ActivitiesConfig load(Path path) {
         ActivitiesConfig cfg = new ActivitiesConfig();
         if (Files.exists(path)) {
@@ -195,6 +211,10 @@ public class ActivitiesConfig {
         if (airdropMinRadiusBlocks < 50) airdropMinRadiusBlocks = 50;
         if (airdropMaxRadiusBlocks < airdropMinRadiusBlocks) airdropMaxRadiusBlocks = airdropMinRadiusBlocks;
         if (airdropMinPlayersOnline < 0) airdropMinPlayersOnline = 0;
+
+        if (menuTips == null || menuTips.isEmpty()) {
+            menuTips = defaultMenuTips();
+        }
     }
 
     public void save(Path path) {

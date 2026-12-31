@@ -26,7 +26,7 @@ Mod **World Raid Boss Huyền Thoại & Ảo Ảnh** đánh hội đồng toàn 
 
 ---
 
-## 2. `cobbleverse-activities` (`v1.7.1`)
+## 2. `cobbleverse-activities` (`v1.7.2`)
 
 Mod **Hoạt động Server & Tối ưu RAM** với giao diện Chest GUI chống lấy trộm đồ, **cập nhật tại chỗ chuẩn Vanilla Delta-Sync không giật/khựng chuột** (`In-Place Refresh` + `ZeroHitchDeltaSync` — loại bỏ 4 gói full-sync thừa mỗi click, giữ nguyên vị trí chuột kể cả khi chuyển tab ở thanh menu dưới, chặn kéo chuột 1px `QUICK_CRAFT` & phím `SWAP`) và hiển thị mô hình Pokémon 3D thật:
 
@@ -74,7 +74,7 @@ Mod **Hoạt động Server & Tối ưu RAM** với giao diện Chest GUI chốn
 
 ```text
 ├── legendary-world-boss/src/       # Mã nguồn Java + Mixin + fabric.mod.json (v2.2.9)
-├── cobbleverse-activities/src/     # Mã nguồn Java + Mixin + fabric.mod.json (v1.7.1)
+├── cobbleverse-activities/src/     # Mã nguồn Java + Mixin + fabric.mod.json (v1.7.2)
 ├── configs/                        # File config JSON mặc định cho server
 ├── datapacks/                      # Datapack Gacha (Master 10%, Cherish 0.8%, bật Hopper)
 ├── releases/                       # 2 file .jar đã biên dịch sẵn (chỉ cần copy vào server/mods/)
