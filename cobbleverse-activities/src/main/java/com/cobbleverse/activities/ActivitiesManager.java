@@ -235,7 +235,7 @@ public class ActivitiesManager {
         }
 
         state.save(statePath);
-        LOGGER.info("[CobbleverseActivities] Ready (v1.6.0)! Daily={}/{}, Weekly={}/{}, Milestones=5/10/15(x1/x2/x4, DailyChipMaster=0/1/1), Reset={} ({}), Bingo={}, MarketSlots={}, ShopItems={}, ColoredAnvil+/doiten=ON, FossilNbtFix=ON, NextAirdrop={}m",
+        LOGGER.info("[CobbleverseActivities] Ready (v1.6.1)! Daily={}/{}, Weekly={}/{}, Milestones=5/10/15(x1/x2/x4, DailyChipMaster=0/1/1), Reset={} ({}), Bingo={}, MarketSlots={}, ShopItems={}, InPlaceGUI=ON, ColoredAnvil+/doiten=ON, FossilNbtFix=ON, NextAirdrop={}m",
             state.dailyQuests.size(), QuestCatalog.DAILY_POOL.size(),
             state.weeklyQuests.size(), QuestCatalog.WEEKLY_POOL.size(),
             String.format("%02d:00", config.dailyResetHour), config.resetTimeZone,
@@ -1497,11 +1497,9 @@ public class ActivitiesManager {
         int dailyReady = countReadyClaims(state.dailyQuests, pq.dailyProgress, pq.dailyClaimed, pq.dailyMilestonesClaimed, dailyDone);
         int weeklyReady = countReadyClaims(state.weeklyQuests, pq.weeklyProgress, pq.weeklyClaimed, pq.weeklyMilestonesClaimed, weeklyDone);
 
-        class_5250 title = weeklyTab
-            ? uiText("★ NHIỆM VỤ TUẦN (" + weeklyDone + "/" + state.weeklyQuests.size() + ") — MỐC 5/10/15", LIGHT_PURPLE, BOLD)
-            : uiText("☀ NHIỆM VỤ NGÀY (" + dailyDone + "/" + state.dailyQuests.size() + ") — MỐC 5/10/15", GOLD, BOLD);
+        class_5250 title = uiText("📜 NHIỆM VỤ NGÀY & TUẦN — MỐC 5/10/15", GOLD, BOLD);
 
-        ServerChestMenu menu = new ServerChestMenu(title);
+        ServerChestMenu menu = new ServerChestMenu(title, "quests");
         menu.fillBackground(makeIcon("minecraft:gray_stained_glass_pane", 1, uiText(" ", GRAY), null, false));
         String framePane = weeklyTab ? "minecraft:purple_stained_glass_pane" : "minecraft:yellow_stained_glass_pane";
         for (int row = 1; row <= 3; row++) {
@@ -2093,7 +2091,7 @@ public class ActivitiesManager {
         ActivitiesState.PlayerBingoProgress prog = state.bingo.players.computeIfAbsent(pid, k -> new ActivitiesState.PlayerBingoProgress());
         long remainSec = Math.max(0L, (state.bingo.expiresAtMs - System.currentTimeMillis()) / 1000L);
 
-        ServerChestMenu menu = new ServerChestMenu(uiText("🎯 BẢNG BINGO SĂN POKÉMON (5×5)", AQUA, BOLD));
+        ServerChestMenu menu = new ServerChestMenu(uiText("🎯 BẢNG BINGO SĂN POKÉMON (5×5)", AQUA, BOLD), "bingo");
         menu.fillBackground(makeIcon("minecraft:black_stained_glass_pane", 1, uiText(" ", GRAY), null, false));
 
         for (int row = 0; row < 5; row++) {
@@ -2341,7 +2339,7 @@ public class ActivitiesManager {
         long remainSec = Math.max(0L, (state.market.nextRefreshAtMs - System.currentTimeMillis()) / 1000L);
         BigInteger bal = getBalance(player);
 
-        ServerChestMenu menu = new ServerChestMenu(uiText("🏪 CHỢ TRỜI 30 SLOT (Reset: " + fmtTime(remainSec) + ")", GOLD, BOLD));
+        ServerChestMenu menu = new ServerChestMenu(uiText("🏪 CHỢ TRỜI POKÉMON (30 SLOT)", GOLD, BOLD), "market");
         menu.fillBackground(makeIcon("minecraft:black_stained_glass_pane", 1, uiText(" ", GRAY), null, false));
         // Golden symmetric center divider separating 15 left + 15 right listings
         class_1799 goldPane = makeIcon("minecraft:yellow_stained_glass_pane", 1, uiText("✦ CHỢ TRỜI 30 SLOT ✦", GOLD), null, false);
@@ -3506,8 +3504,42 @@ public class ActivitiesManager {
                 && pqMig.weeklyProgress[1] == 7 && !pqMig.weeklyClaimed[1]
                 && pqMig.weeklyClaimed[4] && pqMig.weeklyProgress[4] == state.weeklyQuests.get(4).goal;
 
+            // Verify IN-PLACE GUI refresh (ZERO screen reopen -> ZERO mouse cursor jump to center!)
+            net.minecraft.class_1703 origMenu = bot.field_7512;
+            boolean okInPlaceGui = false;
+            try {
+                // Attach a real ReadOnlyHandler with screenKey="shop" (FakePlayer.openMenu is a no-op)
+                ServerChestMenu seedShop = new ServerChestMenu(uiText("Shop", GOLD), "shop");
+                net.minecraft.class_1707 shopH = seedShop.createHandlerForTest(1, bot.method_31548());
+                bot.field_7512 = shopH;
+                openShopMenu(bot, 0); // updates shopH in-place -> slot 10 = Galar Particle
+                boolean okTab0InPlace = (bot.field_7512 == shopH)
+                    && shopH.method_7611(10).method_7677().method_7909() == resolveItem("legendarymonuments:galar_particle", null);
+                openShopMenu(bot, 2); // switches to Tab 2 IN-PLACE -> slot 10 = Glass!
+                boolean okTab2InPlace = (bot.field_7512 == shopH)
+                    && shopH.method_7611(10).method_7677().method_7909() == resolveItem("minecraft:glass", null);
+                // Click slot 10 directly through ReadOnlyHandler -> buys 1x Glass & keeps SAME handler!
+                int glassBefore = countItemInInv(bot, "minecraft:glass");
+                shopH.method_7593(10, 0, net.minecraft.class_1713.field_7790, bot);
+                boolean okClickBuyInPlace = (bot.field_7512 == shopH)
+                    && countItemInInv(bot, "minecraft:glass") == glassBefore + 1;
+
+                // Same in-place check for Quests (Daily -> Weekly)
+                ServerChestMenu seedQ = new ServerChestMenu(uiText("Quests", GOLD), "quests");
+                net.minecraft.class_1707 questH = seedQ.createHandlerForTest(2, bot.method_31548());
+                bot.field_7512 = questH;
+                openQuestsMenu(bot, false);
+                openQuestsMenu(bot, true);
+                boolean okQuestInPlace = (bot.field_7512 == questH)
+                    && questH.method_7611(1).method_7677().method_7909() == resolveItem("minecraft:nether_star", null);
+
+                okInPlaceGui = okTab0InPlace && okTab2InPlace && okClickBuyInPlace && okQuestInPlace;
+            } finally {
+                bot.field_7512 = origMenu;
+            }
+
             t11ShopAndBingoMigration = okShopRegistry && okNoForbiddenOres && okHasGalar
-                && okShopPoorReject && okShopBuyExact && okSurgical;
+                && okShopPoorReject && okShopBuyExact && okSurgical && okInPlaceGui;
 
         } catch (Throwable t) {
             LOGGER.error("[CobbleverseActivities] Self-test threw exception!", t);
@@ -3565,7 +3597,7 @@ public class ActivitiesManager {
         String pid = player.method_5667().toString();
         BigInteger bal = getBalance(player);
 
-        ServerChestMenu menu = new ServerChestMenu(uiText(cat.title(), GOLD, BOLD));
+        ServerChestMenu menu = new ServerChestMenu(uiText("🛒 CỬA HÀNG QUẶNG & BLOCK — COBBLEVERSE", GOLD, BOLD), "shop");
         menu.fillBackground(makeIcon("minecraft:gray_stained_glass_pane", 1, uiText(" ", GRAY), null, false));
         for (int s = 0; s < 9; s++) {
             menu.setSlot(s, makeIcon("minecraft:black_stained_glass_pane", 1, uiText(" ", GRAY), null, false), null);
@@ -3714,7 +3746,7 @@ public class ActivitiesManager {
         long marketSec = Math.max(0L, (state.market.nextRefreshAtMs - System.currentTimeMillis()) / 1000L);
         long bingoSec = Math.max(0L, (state.bingo.expiresAtMs - System.currentTimeMillis()) / 1000L);
 
-        ServerChestMenu menu = new ServerChestMenu(uiText("★ MENU CHỨC NĂNG SERVER COBBLEVERSE ★", GOLD, BOLD));
+        ServerChestMenu menu = new ServerChestMenu(uiText("★ MENU CHỨC NĂNG SERVER COBBLEVERSE ★", GOLD, BOLD), "hub");
         menu.fillBackground(makeIcon("minecraft:gray_stained_glass_pane", 1, uiText(" ", GRAY), null, false));
         for (int s = 0; s < 9; s++) {
             menu.setSlot(s, makeIcon("minecraft:black_stained_glass_pane", 1, uiText(" ", GRAY), null, false), null);
